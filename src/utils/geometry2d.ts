@@ -1,0 +1,598 @@
+import { getCockpitIcon } from '../data/icons';
+import { getModuleDef } from '../data/modules';
+import {
+  CutoutShape,
+  FaceplateProject,
+  GraphicElement,
+  MagnetPocket,
+  PlacedModule,
+  PlateConfig,
+} from '../types/project';
+import { measureTextWidth, Pt2, textToPolygons2D } from './fontEngine';
+
+export function getGridOrigin(plate: PlateConfig): { originX: number; originY: number } {
+  const gridW = plate.cols * plate.cellWidth;
+  const gridH = plate.rows * plate.cellHeight;
+  return {
+    originX: (plate.width - gridW) / 2,
+    originY: (plate.height - gridH) / 2,
+  };
+}
+
+export function getGridCellCenter(
+  plate: PlateConfig,
+  col: number,
+  row: number,
+  colSpan = 1,
+  rowSpan = 1
+): { x: number; y: number } {
+  const { originX, originY } = getGridOrigin(plate);
+  return {
+    x: Number((originX + (col + colSpan / 2) * plate.cellWidth).toFixed(2)),
+    y: Number((originY + (row + rowSpan / 2) * plate.cellHeight).toFixed(2)),
+  };
+}
+
+export function rotatePoint(x: number, y: number, deg: number): Pt2 {
+  if (!deg) return [x, y];
+  const r = (deg * Math.PI) / 180;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return [x * c - y * s, x * s + y * c];
+}
+
+export function transformPolygons(
+  polys: Pt2[][],
+  tx: number,
+  ty: number,
+  deg = 0
+): Pt2[][] {
+  const r = (deg * Math.PI) / 180;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return polys.map((poly) =>
+    poly.map(([px, py]): Pt2 => [tx + px * c - py * s, ty + px * s + py * c])
+  );
+}
+
+export function circlePolygon(cx: number, cy: number, radius: number, segs = 40): Pt2[] {
+  const pts: Pt2[] = [];
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    pts.push([cx + Math.cos(a) * radius, cy + Math.sin(a) * radius]);
+  }
+  return pts;
+}
+
+export function roundedRectPolygon(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r = 0,
+  arcSegs = 8
+): Pt2[] {
+  const rr = Math.max(0, Math.min(r, w / 2 - 0.001, h / 2 - 0.001));
+  if (rr <= 0.01) {
+    return [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+    ];
+  }
+  const pts: Pt2[] = [];
+  const corners: Array<{ cx: number; cy: number; start: number; end: number }> = [
+    { cx: x + w - rr, cy: y + rr, start: -Math.PI / 2, end: 0 },
+    { cx: x + w - rr, cy: y + h - rr, start: 0, end: Math.PI / 2 },
+    { cx: x + rr, cy: y + h - rr, start: Math.PI / 2, end: Math.PI },
+    { cx: x + rr, cy: y + rr, start: Math.PI, end: (3 * Math.PI) / 2 },
+  ];
+  for (const corner of corners) {
+    for (let i = 0; i <= arcSegs; i++) {
+      const a = corner.start + ((corner.end - corner.start) * i) / arcSegs;
+      pts.push([corner.cx + Math.cos(a) * rr, corner.cy + Math.sin(a) * rr]);
+    }
+  }
+  return pts;
+}
+
+export function slotPolygon(cx: number, cy: number, w: number, h: number, arcSegs = 12): Pt2[] {
+  const r = Math.min(w, h) / 2;
+  return roundedRectPolygon(cx - w / 2, cy - h / 2, w, h, r, arcSegs);
+}
+
+/**
+ * Construit un segment épais (capsule rectangulaire ou biseautée) entre p1 et p2
+ */
+export function thickenSegment(p1: Pt2, p2: Pt2, width: number): Pt2[] | null {
+  const dx = p2[0] - p1[0];
+  const dy = p2[1] - p1[1];
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-4 || width <= 0) return null;
+  const nx = (-dy / len) * (width / 2);
+  const ny = (dx / len) * (width / 2);
+  return [
+    [p1[0] + nx, p1[1] + ny],
+    [p2[0] + nx, p2[1] + ny],
+    [p2[0] - nx, p2[1] - ny],
+    [p1[0] - nx, p1[1] - ny],
+  ];
+}
+
+/**
+ * Génère les formes de découpe effectives d'un module placé (gère custom-cutout)
+ */
+export function getEffectiveCutouts(mod: PlacedModule): CutoutShape[] {
+  if (mod.moduleId === 'custom-cutout') {
+    const shape = mod.customShape ?? 'circle';
+    const w = mod.customWidth ?? 12;
+    const h = mod.customHeight ?? 12;
+    const r = mod.customRadius ?? 1;
+    if (shape === 'circle') {
+      return [{ kind: 'circle', dx: 0, dy: 0, diameter: w }];
+    }
+    if (shape === 'slot') {
+      return [{ kind: 'slot', dx: 0, dy: 0, width: w, height: h }];
+    }
+    return [{ kind: 'rect', dx: 0, dy: 0, width: w, height: h, radius: r }];
+  }
+  return getModuleDef(mod.moduleId).cutouts;
+}
+
+/**
+ * Polygones 2D (en mm, coordonnées plaque) de toutes les découpes d'un module
+ */
+export function getModuleCutoutPolygons(
+  mod: PlacedModule,
+  tolerance = 0
+): Pt2[][] {
+  const cutouts = getEffectiveCutouts(mod);
+  const polys: Pt2[][] = [];
+
+  for (const c of cutouts) {
+    if (c.kind === 'circle') {
+      const r = (c.diameter + tolerance) / 2;
+      const base = circlePolygon(c.dx, c.dy, r, 48);
+      polys.push(base);
+      if (c.keyway) {
+        const kw = c.keyway.width + tolerance * 0.6;
+        const kd = c.keyway.depth + tolerance * 0.4;
+        const angle = ((c.keyway.angleDeg ?? 90) * Math.PI) / 180;
+        // Petit rectangle chevauchant le bord du cercle pour former l'encoche
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const cx = c.dx + cos * (r + kd / 2 - 0.4);
+        const cy = c.dy + sin * (r + kd / 2 - 0.4);
+        const rect = roundedRectPolygon(-kd / 2 - 0.4, -kw / 2, kd + 0.8, kw, 0.2, 4);
+        const rotated = rect.map(([px, py]): Pt2 => [
+          cx + px * cos - py * sin,
+          cy + px * sin + py * cos,
+        ]);
+        polys.push(rotated);
+      }
+    } else if (c.kind === 'rect') {
+      const w = c.width + tolerance;
+      const h = c.height + tolerance;
+      polys.push(roundedRectPolygon(c.dx - w / 2, c.dy - h / 2, w, h, c.radius ?? 0.5, 8));
+    } else if (c.kind === 'slot') {
+      const w = c.width + tolerance;
+      const h = c.height + tolerance;
+      polys.push(slotPolygon(c.dx, c.dy, w, h, 12));
+    }
+  }
+
+  return transformPolygons(polys, mod.x, mod.y, mod.rotation);
+}
+
+/**
+ * Polygone 2D d'une poche d'aimant (en mm, coordonnées plaque)
+ */
+export function getMagnetPocketPolygon(magnet: MagnetPocket): Pt2[] {
+  if (magnet.shape === 'circle') {
+    const r = (magnet.diameter + magnet.xyClearance) / 2;
+    return circlePolygon(magnet.x, magnet.y, r, 32);
+  }
+  const w = magnet.width + magnet.xyClearance;
+  const h = magnet.height + magnet.xyClearance;
+  return roundedRectPolygon(magnet.x - w / 2, magnet.y - h / 2, w, h, 0.4, 4);
+}
+
+/**
+ * Convertit un élément graphique 2D en polygones fermés prêts pour le rendu,
+ * le moteur CSG 3D (CrossSection EvenOdd) et les exports SVG/DXF.
+ */
+export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
+  switch (el.type) {
+    case 'text':
+      return textToPolygons2D(
+        el.text,
+        el.x,
+        el.y,
+        el.fontSize,
+        el.fontId,
+        el.letterSpacing,
+        el.align,
+        el.rotation
+      );
+
+    case 'line': {
+      const polys: Pt2[][] = [];
+      const dx = el.x2;
+      const dy = el.y2;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.05) return [];
+      if (!el.dashed) {
+        const seg = thickenSegment([0, 0], [dx, dy], el.strokeWidth);
+        if (seg) polys.push(seg);
+      } else {
+        const dash = Math.max(1.8, el.strokeWidth * 3);
+        const gap = Math.max(1.2, el.strokeWidth * 2.2);
+        let d = 0;
+        while (d < len) {
+          const dEnd = Math.min(len, d + dash);
+          const p1: Pt2 = [(dx * d) / len, (dy * d) / len];
+          const p2: Pt2 = [(dx * dEnd) / len, (dy * dEnd) / len];
+          const seg = thickenSegment(p1, p2, el.strokeWidth);
+          if (seg) polys.push(seg);
+          d += dash + gap;
+        }
+      }
+      return transformPolygons(polys, el.x, el.y, el.rotation);
+    }
+
+    case 'arrow': {
+      const polys: Pt2[][] = [];
+      const dx = el.x2;
+      const dy = el.y2;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.2) return [];
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+      const hs = Math.min(el.headSize, len * 0.45);
+      const hw = hs * 0.6;
+
+      const startOffset = el.doubleHeaded ? hs * 0.75 : 0;
+      const endOffset = hs * 0.75;
+      if (len > startOffset + endOffset) {
+        const shaft = thickenSegment(
+          [ux * startOffset, uy * startOffset],
+          [dx - ux * endOffset, dy - uy * endOffset],
+          el.strokeWidth
+        );
+        if (shaft) polys.push(shaft);
+      }
+
+      // Pointe fin
+      polys.push([
+        [dx, dy],
+        [dx - ux * hs + nx * hw, dy - uy * hs + ny * hw],
+        [dx - ux * hs - nx * hw, dy - uy * hs - ny * hw],
+      ]);
+
+      if (el.doubleHeaded) {
+        polys.push([
+          [0, 0],
+          [ux * hs + nx * hw, uy * hs + ny * hw],
+          [ux * hs - nx * hw, uy * hs - ny * hw],
+        ]);
+      }
+
+      return transformPolygons(polys, el.x, el.y, el.rotation);
+    }
+
+    case 'box': {
+      const polys: Pt2[][] = [];
+      const w = el.width;
+      const h = el.height;
+      const sw = el.strokeWidth;
+      const r = Math.min(el.cornerRadius, w / 2 - 0.1, h / 2 - 0.1);
+
+      if (el.filled) {
+        polys.push(roundedRectPolygon(0, 0, w, h, r, 8));
+        return transformPolygons(polys, el.x, el.y, el.rotation);
+      }
+
+      const title = el.title?.trim() ?? '';
+      const tSize = el.titleFontSize ?? 3.2;
+      const tFont = el.fontId ?? 'barlow';
+
+      if (!title) {
+        // Contour complet (extérieur + trou intérieur pour EvenOdd)
+        const outer = roundedRectPolygon(-sw / 2, -sw / 2, w + sw, h + sw, r + sw / 2, 8);
+        const inner = roundedRectPolygon(
+          sw / 2,
+          sw / 2,
+          Math.max(0.2, w - sw),
+          Math.max(0.2, h - sw),
+          Math.max(0, r - sw / 2),
+          8
+        ).reverse();
+        polys.push(outer, inner);
+      } else {
+        // Cadre ouvert en haut autour du titre (style panneau aviation F/A-18)
+        const titleW = measureTextWidth(title, tSize, tFont, 0.25);
+        const gapPad = 1.8;
+        const gapHalf = Math.min(w / 2 - r - 1, titleW / 2 + gapPad);
+        const midX = w / 2;
+        const gapLeft = Math.max(r + 0.5, midX - gapHalf);
+        const gapRight = Math.min(w - r - 0.5, midX + gapHalf);
+
+        // Construire le chemin de bordure comme polyligne de segments épais
+        const pathPts: Pt2[] = [];
+        const pushArc = (cx: number, cy: number, rad: number, a0: number, a1: number, segs = 6) => {
+          if (rad <= 0.05) {
+            pathPts.push([cx, cy]);
+            return;
+          }
+          for (let i = 0; i <= segs; i++) {
+            const a = a0 + ((a1 - a0) * i) / segs;
+            pathPts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]);
+          }
+        };
+
+        pathPts.push([gapRight, 0]);
+        pushArc(w - r, r, r, -Math.PI / 2, 0);
+        pushArc(w - r, h - r, r, 0, Math.PI / 2);
+        pushArc(r, h - r, r, Math.PI / 2, Math.PI);
+        pushArc(r, r, r, Math.PI, (3 * Math.PI) / 2);
+        pathPts.push([gapLeft, 0]);
+
+        for (let i = 0; i < pathPts.length - 1; i++) {
+          const seg = thickenSegment(pathPts[i], pathPts[i + 1], sw);
+          if (seg) polys.push(seg);
+          // Disque aux jonctions pour un coin sans encoche
+          polys.push(circlePolygon(pathPts[i][0], pathPts[i][1], sw / 2, 10));
+        }
+        polys.push(circlePolygon(pathPts[pathPts.length - 1][0], pathPts[pathPts.length - 1][1], sw / 2, 10));
+
+        // Polygones du titre centré sur le bord supérieur
+        const titlePolys = textToPolygons2D(title, midX, 0, tSize, tFont, 0.25, 'center', 0);
+        polys.push(...titlePolys);
+      }
+
+      return transformPolygons(polys, el.x, el.y, el.rotation);
+    }
+
+    case 'radial': {
+      const polys: Pt2[][] = [];
+      const steps = Math.max(2, Math.round(el.steps));
+      // Angle 0° = vers le haut (12h), sens horaire
+      for (let i = 0; i < steps; i++) {
+        const deg =
+          el.startAngle + ((el.endAngle - el.startAngle) * i) / (steps - 1);
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const p1: Pt2 = [Math.cos(rad) * el.radius, Math.sin(rad) * el.radius];
+        const p2: Pt2 = [
+          Math.cos(rad) * (el.radius + el.tickLength),
+          Math.sin(rad) * (el.radius + el.tickLength),
+        ];
+        const seg = thickenSegment(p1, p2, el.strokeWidth);
+        if (seg) polys.push(seg);
+      }
+
+      if (el.showArc) {
+        const arcSegs = Math.max(12, Math.ceil(Math.abs(el.endAngle - el.startAngle) / 8));
+        const rOuter = el.radius + el.strokeWidth / 2;
+        const rInner = Math.max(0.5, el.radius - el.strokeWidth / 2);
+        const ribbon: Pt2[] = [];
+        for (let i = 0; i <= arcSegs; i++) {
+          const deg = el.startAngle + ((el.endAngle - el.startAngle) * i) / arcSegs;
+          const rad = ((deg - 90) * Math.PI) / 180;
+          ribbon.push([Math.cos(rad) * rOuter, Math.sin(rad) * rOuter]);
+        }
+        for (let i = arcSegs; i >= 0; i--) {
+          const deg = el.startAngle + ((el.endAngle - el.startAngle) * i) / arcSegs;
+          const rad = ((deg - 90) * Math.PI) / 180;
+          ribbon.push([Math.cos(rad) * rInner, Math.sin(rad) * rInner]);
+        }
+        polys.push(ribbon);
+      }
+
+      return transformPolygons(polys, el.x, el.y, el.rotation);
+    }
+
+    case 'icon': {
+      const icon = getCockpitIcon(el.iconId);
+      const scaled = icon.polygons.map((poly) =>
+        poly.map(([px, py]): Pt2 => [px * el.size, py * el.size])
+      );
+      return transformPolygons(scaled, el.x, el.y, el.rotation);
+    }
+  }
+}
+
+export function polygonsToSvgPath(polys: Pt2[][]): string {
+  return polys
+    .filter((p) => p.length >= 3)
+    .map(
+      (poly) =>
+        `M ${poly[0][0].toFixed(3)} ${poly[0][1].toFixed(3)} ` +
+        poly
+          .slice(1)
+          .map(([x, y]) => `L ${x.toFixed(3)} ${y.toFixed(3)}`)
+          .join(' ') +
+        ' Z'
+    )
+    .join(' ');
+}
+
+export interface MagnetDiagnostic {
+  magnetId: string;
+  severity: 'ok' | 'warning' | 'error';
+  messages: string[];
+  remainingWall: number;
+}
+
+/**
+ * Analyse la sécurité mécanique et les collisions de chaque poche d'aimant
+ */
+export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
+  const { plate, modules, magnets } = project;
+  const tol = plate.printTolerance;
+
+  // Pré-calcul des cercles/boîtes englobantes de découpes pour détection de collision rapide
+  const cutoutCircles: Array<{ x: number; y: number; r: number }> = [];
+  for (const mod of modules) {
+    const cutouts = getEffectiveCutouts(mod);
+    for (const c of cutouts) {
+      const [rx, ry] = rotatePoint(c.dx, c.dy, mod.rotation);
+      const cx = mod.x + rx;
+      const cy = mod.y + ry;
+      let r = 0;
+      if (c.kind === 'circle') {
+        r = (c.diameter + tol) / 2 + (c.keyway ? c.keyway.depth : 0);
+      } else {
+        r = Math.hypot(c.width + tol, c.height + tol) / 2;
+      }
+      cutoutCircles.push({ x: cx, y: cy, r });
+    }
+  }
+
+  return magnets.map((mag) => {
+    const messages: string[] = [];
+    let severity: 'ok' | 'warning' | 'error' = 'ok';
+
+    const pocketDepth = mag.depth + mag.depthClearance;
+    const remainingWall = Number((plate.thickness - pocketDepth).toFixed(2));
+    const magRadius =
+      mag.shape === 'circle'
+        ? (mag.diameter + mag.xyClearance) / 2
+        : Math.hypot(mag.width + mag.xyClearance, mag.height + mag.xyClearance) / 2;
+
+    if (remainingWall <= 0.05) {
+      severity = 'error';
+      messages.push(`Traverse la plaque ! (paroi restante ${remainingWall} mm)`);
+    } else if (remainingWall < 0.6) {
+      severity = 'warning';
+      messages.push(`Paroi fine au-dessus de l'aimant (${remainingWall} mm < 0.6 mm)`);
+    } else if (
+      plate.markingMode !== 'emboss' &&
+      remainingWall - plate.markingDepth < 0.35
+    ) {
+      severity = 'warning';
+      messages.push(
+        `Risque de percement sous gravure (${(remainingWall - plate.markingDepth).toFixed(2)} mm)`
+      );
+    }
+
+    // Distance aux bords
+    const minEdge = Math.min(
+      mag.x - magRadius,
+      plate.width - (mag.x + magRadius),
+      mag.y - magRadius,
+      plate.height - (mag.y + magRadius)
+    );
+    if (minEdge < 0.4) {
+      severity = 'error';
+      messages.push(`Sort du bord de la plaque (marge ${minEdge.toFixed(1)} mm)`);
+    } else if (minEdge < 1.2) {
+      if (severity === 'ok') severity = 'warning';
+      messages.push(`Très proche du bord (${minEdge.toFixed(1)} mm)`);
+    }
+
+    // Collision découpes
+    for (const cc of cutoutCircles) {
+      const gap = Math.hypot(mag.x - cc.x, mag.y - cc.y) - (magRadius + cc.r);
+      if (gap < 0.2) {
+        severity = 'error';
+        messages.push(`Collision avec une découpe de module`);
+        break;
+      } else if (gap < 1.0) {
+        if (severity === 'ok') severity = 'warning';
+        messages.push(`Paroi fine vers une découpe (${gap.toFixed(1)} mm)`);
+        break;
+      }
+    }
+
+    return { magnetId: mag.id, severity, messages, remainingWall };
+  });
+}
+
+export type AutoMagnetPattern =
+  | 'corners'
+  | 'perimeter'
+  | 'grid-intersections'
+  | 'perimeter-and-grid';
+
+/**
+ * Génère automatiquement un ensemble de poches d'aimants en évitant les découpes
+ */
+export function generateAutoMagnets(
+  project: FaceplateProject,
+  pattern: AutoMagnetPattern
+): MagnetPocket[] {
+  const { plate, magnetDefaults } = project;
+  const off = Math.max(
+    magnetDefaults.edgeOffset,
+    (magnetDefaults.shape === 'circle' ? magnetDefaults.diameter : Math.max(magnetDefaults.width, magnetDefaults.height)) / 2 + 1.5
+  );
+
+  const coords: Array<[number, number]> = [];
+  const addUnique = (x: number, y: number) => {
+    const rx = Number(x.toFixed(2));
+    const ry = Number(y.toFixed(2));
+    if (rx < 1.5 || rx > plate.width - 1.5 || ry < 1.5 || ry > plate.height - 1.5) return;
+    if (coords.some(([cx, cy]) => Math.hypot(cx - rx, cy - ry) < 4)) return;
+    coords.push([rx, ry]);
+  };
+
+  if (pattern === 'corners' || pattern === 'perimeter' || pattern === 'perimeter-and-grid') {
+    addUnique(off, off);
+    addUnique(plate.width - off, off);
+    addUnique(off, plate.height - off);
+    addUnique(plate.width - off, plate.height - off);
+  }
+
+  if (pattern === 'perimeter' || pattern === 'perimeter-and-grid') {
+    const midCols = Math.max(1, Math.round(plate.width / 65));
+    for (let i = 1; i < midCols; i++) {
+      const x = (plate.width * i) / midCols;
+      addUnique(x, off);
+      addUnique(x, plate.height - off);
+    }
+    if (plate.height >= 90) {
+      addUnique(off, plate.height / 2);
+      addUnique(plate.width - off, plate.height / 2);
+    }
+  }
+
+  if (pattern === 'grid-intersections' || pattern === 'perimeter-and-grid') {
+    const { originX, originY } = getGridOrigin(plate);
+    // Coins extérieurs proches de la grille + intersections internes
+    if (pattern === 'grid-intersections') {
+      addUnique(off, off);
+      addUnique(plate.width - off, off);
+      addUnique(off, plate.height - off);
+      addUnique(plate.width - off, plate.height - off);
+    }
+    for (let c = 1; c < plate.cols; c++) {
+      for (let r = 1; r < plate.rows; r++) {
+        addUnique(originX + c * plate.cellWidth, originY + r * plate.cellHeight);
+      }
+    }
+  }
+
+  const rawMagnets: MagnetPocket[] = coords.map(([x, y], idx) => ({
+    id: `mag-${Date.now()}-${idx}`,
+    shape: magnetDefaults.shape,
+    x,
+    y,
+    diameter: magnetDefaults.diameter,
+    width: magnetDefaults.width,
+    height: magnetDefaults.height,
+    depth: magnetDefaults.depth,
+    xyClearance: magnetDefaults.xyClearance,
+    depthClearance: magnetDefaults.depthClearance,
+  }));
+
+  // Filtrer uniquement ceux qui ne rentrent pas en collision directe avec un trou existant
+  const testProject: FaceplateProject = { ...project, magnets: rawMagnets };
+  const diags = analyzeMagnets(testProject);
+  return rawMagnets.filter((m, i) => {
+    const d = diags[i];
+    return !d.messages.some((msg) => msg.includes('Collision') || msg.includes('Sort du bord'));
+  });
+}

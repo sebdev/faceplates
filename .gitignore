@@ -1,0 +1,14 @@
+# Dépendances & builds
+node_modules/
+dist/
+.vite/
+
+# Logs
+npm-debug.log*
+*.log
+
+# Environnement & OS
+.env
+.env.local
+.DS_Store
+Thumbs.db
