@@ -7,7 +7,7 @@ Application web locale de conception de faceplates modulaires inspirée de **Swi
 - **Configurateur de boîtier & grille Switchology** : préréglage **Switchology Base 3×5 (178 × 107 mm)**, 3×6, 2×4 et mode DIY libre, avec tolérance d'impression 3D paramétrable.
 - **Catalogue de modules** : Large Toggle, Dual Toggle, Guarded Toggle, boutons poussoirs Ø 12 / Ø 16, touches mécaniques MX, double/quadruple touches, encodeurs rotatifs, sélecteurs, mini-joystick, slider et découpes personnalisées.
 - **Éditeur graphique 2D en millimètres** : textes vectorisés (3 polices cockpit TTF embarquées), cadres aéronautiques avec titre intégré, lignes, flèches, graduations radiales et icônes cockpit.
-- **Emplacements d'aimants au dos** : configuré par défaut pour aimants **Ø 3 × 1 mm** (paramétrable), placement automatique (grille Switchology, périmètre, coins) ou manuel, vue rayons X et alertes automatiques de collision / paroi fine.
+- **Emplacements d'aimants au dos** : configuré par défaut pour aimants **Ø 3 × 1 mm** (paramétrable), placement sur la **grille Switchology** (avec ajustement manuel), vue rayons X et alertes automatiques de collision / paroi fine.
 - **Moteur 3D CSG étanche (`manifold-3d`) & aperçu `Three.js`** : modes **Incrustation multi-couleurs (Inlay)**, **Gravure en creux (Deboss)** et **Relief (Emboss)**, plus option d'orientation face vers le bas pour plateau texturé.
 - **Exports complets** :
   - `.3mf` multi-corps / multi-couleurs (Bambu Studio, OrcaSlicer, PrusaSlicer)

@@ -21,7 +21,7 @@ import {
   getGridOrigin,
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
-  graphicToPolygons2D,
+  graphicToPolyGroups2D,
   MagnetDiagnostic,
   polygonsToSvgPath,
   roundedRectPolygon,
@@ -262,10 +262,13 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   const renderedGraphics = useMemo(() => {
     void fontsLoaded;
     return project.graphics.map((el) => {
-      const polys = graphicToPolygons2D(el);
+      const groups = graphicToPolyGroups2D(el).map((g) => ({
+        path: polygonsToSvgPath(g.polys),
+        fillRule: g.mode === 'evenodd' ? ('evenodd' as const) : ('nonzero' as const),
+      }));
       return {
         el,
-        path: polygonsToSvgPath(polys),
+        groups,
         color: filamentMap.get(el.filamentId) ?? '#ffffff',
       };
     });
@@ -518,7 +521,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         })}
 
         {/* Éléments graphiques 2D vectorisés */}
-        {renderedGraphics.map(({ el, path, color }) => {
+        {renderedGraphics.map(({ el, groups, color }) => {
           const isSelected = selection?.kind === 'graphic' && selection.id === el.id;
           return (
             <g
@@ -526,21 +529,24 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
               onMouseDown={(e) => startMoveGraphic(e, el)}
               style={{ cursor: el.locked ? 'not-allowed' : 'move' }}
             >
-              {/* Zone de clic agrandie transparente pour faciliter la sélection */}
-              <path
-                d={path}
-                fill="transparent"
-                stroke="transparent"
-                strokeWidth={2.2}
-                fillRule="evenodd"
-              />
-              <path
-                d={path}
-                fill={color}
-                fillRule="evenodd"
-                stroke={isSelected ? '#38bdf8' : 'none'}
-                strokeWidth={isSelected ? 0.45 : 0}
-              />
+              {groups.map((grp, idx) => (
+                <React.Fragment key={idx}>
+                  <path
+                    d={grp.path}
+                    fill="transparent"
+                    stroke="transparent"
+                    strokeWidth={2.2}
+                    fillRule={grp.fillRule}
+                  />
+                  <path
+                    d={grp.path}
+                    fill={color}
+                    fillRule={grp.fillRule}
+                    stroke={isSelected ? '#38bdf8' : 'none'}
+                    strokeWidth={isSelected ? 0.45 : 0}
+                  />
+                </React.Fragment>
+              ))}
             </g>
           );
         })}

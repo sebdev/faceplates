@@ -145,7 +145,7 @@ export function createEmptyProject(): FaceplateProject {
     magnets: [],
     magnetDefaults: { ...DEFAULT_MAGNET_DEFAULTS },
   };
-  project.magnets = generateAutoMagnets(project, 'grid-intersections');
+  project.magnets = generateAutoMagnets(project);
   return project;
 }
 
@@ -257,7 +257,7 @@ export function createFA18Preset(): FaceplateProject {
     magnets: [],
     magnetDefaults: { ...DEFAULT_MAGNET_DEFAULTS },
   };
-  project.magnets = generateAutoMagnets(project, 'grid-intersections');
+  project.magnets = generateAutoMagnets(project);
   return project;
 }
 
@@ -312,7 +312,7 @@ export function createStarCitizenPreset(): FaceplateProject {
     magnets: [],
     magnetDefaults: { ...DEFAULT_MAGNET_DEFAULTS },
   };
-  project.magnets = generateAutoMagnets(project, 'grid-intersections');
+  project.magnets = generateAutoMagnets(project);
   return project;
 }
 

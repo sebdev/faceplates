@@ -10,6 +10,103 @@ interface Preview3DProps {
   onBuilt?: (built: BuiltPlate3D) => void;
 }
 
+/**
+ * Construit une BufferGeometry non-indexée avec normales à angle de pli (crease angle).
+ * Les surfaces planes (face avant/arrière) gardent une normale strictement uniforme (0 artefact d'ombrage),
+ * les arêtes vives (chanfrein 45°, bords de trous et textes 90°) restent rasoir,
+ * et les parois cylindriques / coins arrondis (< creaseAngleDeg) restent lisses.
+ */
+function buildCreasedGeometry(
+  positions: Float32Array,
+  indices: Uint32Array,
+  creaseAngleDeg = 28
+): THREE.BufferGeometry {
+  const numTris = Math.floor(indices.length / 3);
+  const numVerts = Math.floor(positions.length / 3);
+  const cosThreshold = Math.cos((creaseAngleDeg * Math.PI) / 180);
+
+  // 1. Normales de facettes + table d'adjacence sommet -> triangles
+  const faceNormals = new Float32Array(numTris * 3);
+  const vertToTris: number[][] = Array.from({ length: numVerts }, () => []);
+
+  for (let t = 0; t < numTris; t++) {
+    const i0 = indices[t * 3];
+    const i1 = indices[t * 3 + 1];
+    const i2 = indices[t * 3 + 2];
+
+    const ax = positions[i0 * 3], ay = positions[i0 * 3 + 1], az = positions[i0 * 3 + 2];
+    const bx = positions[i1 * 3], by = positions[i1 * 3 + 1], bz = positions[i1 * 3 + 2];
+    const cx = positions[i2 * 3], cy = positions[i2 * 3 + 1], cz = positions[i2 * 3 + 2];
+
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz);
+    if (len > 1e-12) {
+      nx /= len;
+      ny /= len;
+      nz /= len;
+    }
+
+    faceNormals[t * 3] = nx;
+    faceNormals[t * 3 + 1] = ny;
+    faceNormals[t * 3 + 2] = nz;
+
+    vertToTris[i0].push(t);
+    vertToTris[i1].push(t);
+    vertToTris[i2].push(t);
+  }
+
+  // 2. Dépliage non-indexé avec lissage sélectif sous le seuil d'angle
+  const outPos = new Float32Array(numTris * 9);
+  const outNorm = new Float32Array(numTris * 9);
+
+  for (let t = 0; t < numTris; t++) {
+    const fnx = faceNormals[t * 3];
+    const fny = faceNormals[t * 3 + 1];
+    const fnz = faceNormals[t * 3 + 2];
+
+    for (let k = 0; k < 3; k++) {
+      const vIdx = indices[t * 3 + k];
+      const outOff = (t * 3 + k) * 3;
+      outPos[outOff] = positions[vIdx * 3];
+      outPos[outOff + 1] = positions[vIdx * 3 + 1];
+      outPos[outOff + 2] = positions[vIdx * 3 + 2];
+
+      let sx = 0, sy = 0, sz = 0;
+      const adj = vertToTris[vIdx];
+      for (let a = 0; a < adj.length; a++) {
+        const nt = adj[a];
+        const nnx = faceNormals[nt * 3];
+        const nny = faceNormals[nt * 3 + 1];
+        const nnz = faceNormals[nt * 3 + 2];
+        if (fnx * nnx + fny * nny + fnz * nnz >= cosThreshold) {
+          sx += nnx;
+          sy += nny;
+          sz += nnz;
+        }
+      }
+      const slen = Math.hypot(sx, sy, sz);
+      if (slen > 1e-12) {
+        outNorm[outOff] = sx / slen;
+        outNorm[outOff + 1] = sy / slen;
+        outNorm[outOff + 2] = sz / slen;
+      } else {
+        outNorm[outOff] = fnx;
+        outNorm[outOff + 1] = fny;
+        outNorm[outOff + 2] = fnz;
+      }
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+  geom.setAttribute('normal', new THREE.BufferAttribute(outNorm, 3));
+  return geom;
+}
+
 export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -162,15 +259,12 @@ export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
           }
 
           for (const part of built.parts) {
-            const geom = new THREE.BufferGeometry();
-            geom.setAttribute('position', new THREE.BufferAttribute(part.positions, 3));
-            geom.setIndex(new THREE.BufferAttribute(part.indices, 1));
-            geom.computeVertexNormals();
+            const geom = buildCreasedGeometry(part.positions, part.indices, 28);
 
             const mat = new THREE.MeshStandardMaterial({
               color: new THREE.Color(part.color),
-              roughness: part.isBase ? 0.58 : 0.42,
-              metalness: part.isBase ? 0.08 : 0.05,
+              roughness: part.isBase ? 0.56 : 0.42,
+              metalness: part.isBase ? 0.06 : 0.04,
               wireframe,
               polygonOffset: !part.isBase,
               polygonOffsetFactor: -1,
@@ -178,6 +272,10 @@ export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
             });
 
             const mesh = new THREE.Mesh(geom, mat);
+            // Léger décalage d'affichage en mode inlay pour éliminer tout Z-fighting WebGL
+            if (!part.isBase && project.plate.markingMode === 'inlay') {
+              mesh.position.z = 0.015;
+            }
             mesh.name = part.name;
             group.add(mesh);
           }

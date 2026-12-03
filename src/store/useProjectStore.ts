@@ -11,7 +11,6 @@ import {
   SelectionItem,
 } from '../types/project';
 import {
-  AutoMagnetPattern,
   generateAutoMagnets,
   getGridCellCenter,
 } from '../utils/geometry2d';
@@ -340,13 +339,13 @@ export function useProjectStore() {
     [commit]
   );
 
-  const applyAutoMagnets = useCallback(
-    (pattern: AutoMagnetPattern) => {
-      commit((p) => ({ ...p, magnets: generateAutoMagnets(p, pattern) }));
-      setSelection((s) => (s?.kind === 'magnet' ? null : s));
-    },
-    [commit]
-  );
+  const applyAutoMagnets = useCallback(() => {
+    commit((p) => ({
+      ...p,
+      magnets: generateAutoMagnets(p),
+    }));
+    setSelection((s) => (s?.kind === 'magnet' ? null : s));
+  }, [commit]);
 
   const clearMagnets = useCallback(() => {
     commit((p) => ({ ...p, magnets: [] }));

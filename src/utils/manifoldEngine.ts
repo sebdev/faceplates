@@ -10,7 +10,7 @@ import { preloadAllFonts, Pt2 } from './fontEngine';
 import {
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
-  graphicToPolygons2D,
+  graphicToPolyGroups2D,
   roundedRectPolygon,
 } from './geometry2d';
 
@@ -53,8 +53,15 @@ export interface BuiltPlate3D {
 /**
  * Convertit des polygones 2D (origine haut-gauche, Y vers le bas)
  * en coordonnées centrées 3D (X droite, Y haut) pour Manifold CrossSection.
+ * Si forceCCW = true, chaque polygone est garanti orienté anti-horaire (aire > 0)
+ * afin que Clipper2 'Positive' réalise une vraie union propre sans trous aux chevauchements.
  */
-function toCenteredPolygons(polys: Pt2[][], width: number, height: number): SimplePolygon[] {
+function toCenteredPolygons(
+  polys: Pt2[][],
+  width: number,
+  height: number,
+  forceCCW = false
+): SimplePolygon[] {
   const hw = width / 2;
   const hh = height / 2;
   const result: SimplePolygon[] = [];
@@ -81,6 +88,9 @@ function toCenteredPolygons(polys: Pt2[][], width: number, height: number): Simp
         area2 += x1 * y2 - x2 * y1;
       }
       if (Math.abs(area2) > 1e-5) {
+        if (forceCCW && area2 < 0) {
+          pts.reverse();
+        }
         result.push(pts);
       }
     }
@@ -150,20 +160,20 @@ export async function buildPlate3D(
   };
 
   try {
-    // 1. Contour extérieur 2D de la plaque
+    // 1. Contour extérieur 2D de la plaque (CCW garanti)
     const outerPoly = toCenteredPolygons(
-      [roundedRectPolygon(0, 0, W, H, plate.cornerRadius, 14)],
+      [roundedRectPolygon(0, 0, W, H, plate.cornerRadius, 16)],
       W,
-      H
+      H,
+      true
     );
-    const outerCS = track(new CS(outerPoly, 'EvenOdd'));
+    const outerCS = track(new CS(outerPoly, 'Positive'));
 
-    // 2. Corps solide de base (avec chanfrein périphérique à 45° si bevel > 0)
+    // 2. Corps solide de base (chanfrein à 45° en un seul bloc convexe sans couture)
     let plateSolid: Manifold;
     if (bevel > 0.05) {
       const lowerH = Math.max(0.2, T - bevel);
       const lowerPart = track(outerCS.extrude(lowerH));
-      const bevelBottom = track(outerCS.extrude(0.02).translate(0, 0, lowerH - 0.01));
       const insetPoly = toCenteredPolygons(
         [
           roundedRectPolygon(
@@ -172,30 +182,31 @@ export async function buildPlate3D(
             Math.max(4, W - bevel * 2),
             Math.max(4, H - bevel * 2),
             Math.max(0, plate.cornerRadius - bevel),
-            14
+            16
           ),
         ],
         W,
-        H
+        H,
+        true
       );
-      const insetCS = track(new CS(insetPoly, 'EvenOdd'));
-      const bevelTop = track(insetCS.extrude(0.02).translate(0, 0, T - 0.02));
-      const bevelPart = track(MF.hull([bevelBottom, bevelTop]));
-      plateSolid = track(MF.union([lowerPart, bevelPart]));
+      const insetCS = track(new CS(insetPoly, 'Positive'));
+      const topCap = track(insetCS.extrude(0.01).translate(0, 0, T - 0.01));
+      plateSolid = track(MF.hull([lowerPart, topCap]));
     } else {
       plateSolid = track(outerCS.extrude(T));
     }
 
-    // 3. Découpes des modules (traversantes)
+    // 3. Découpes des modules (traversantes) — union 'Positive' pour souder proprement cercle + encoche keyway
     const cutoutCrossSections: CrossSection[] = [];
     for (const mod of modules) {
       const polys = toCenteredPolygons(
         getModuleCutoutPolygons(mod, plate.printTolerance),
         W,
-        H
+        H,
+        true
       );
       if (polys.length > 0) {
-        cutoutCrossSections.push(track(new CS(polys, 'EvenOdd')));
+        cutoutCrossSections.push(track(new CS(polys, 'Positive')));
       }
     }
 
@@ -218,13 +229,14 @@ export async function buildPlate3D(
             Math.max(4, W - (bevel + 0.1) * 2),
             Math.max(4, H - (bevel + 0.1) * 2),
             Math.max(0, plate.cornerRadius - bevel),
-            14
+            16
           ),
         ],
         W,
-        H
+        H,
+        true
       );
-      const topInsetCS = track(new CS(topInsetPoly, 'EvenOdd'));
+      const topInsetCS = track(new CS(topInsetPoly, 'Positive'));
       topClipCS = track(plateNetCS2D.intersect(topInsetCS));
     }
 
@@ -232,9 +244,9 @@ export async function buildPlate3D(
     if (magnets.length > 0) {
       const magnetSolids: Manifold[] = [];
       for (const mag of magnets) {
-        const poly = toCenteredPolygons([getMagnetPocketPolygon(mag)], W, H);
+        const poly = toCenteredPolygons([getMagnetPocketPolygon(mag)], W, H, true);
         if (poly.length === 0) continue;
-        const magCS = track(new CS(poly, 'EvenOdd'));
+        const magCS = track(new CS(poly, 'Positive'));
         const pocketDepth = Math.min(T + 0.2, Math.max(0.2, mag.depth + mag.depthClearance));
         // Déborde de -0.25 en Z négatif pour éviter toute face coplanaire
         const pocketSolid = track(magCS.extrude(pocketDepth + 0.25).translate(0, 0, -0.25));
@@ -246,16 +258,27 @@ export async function buildPlate3D(
       }
     }
 
-    // 5. Regroupement des graphismes par filament
+    // 5. Regroupement des graphismes par filament (Positive pour unions, NonZero pour icônes, EvenOdd pour glyphes)
     const graphicsByFil = new Map<string, CrossSection[]>();
     for (const el of graphics) {
-      const rawPolys = graphicToPolygons2D(el);
-      const centered = toCenteredPolygons(rawPolys, W, H);
-      if (centered.length === 0) continue;
-      const cs = track(new CS(centered, 'EvenOdd'));
-      const list = graphicsByFil.get(el.filamentId) ?? [];
-      list.push(cs);
-      graphicsByFil.set(el.filamentId, list);
+      const groups = graphicToPolyGroups2D(el);
+      for (const grp of groups) {
+        const isUnion = grp.mode === 'union';
+        const centered = toCenteredPolygons(grp.polys, W, H, isUnion);
+        if (centered.length === 0) continue;
+        const fillRule =
+          grp.mode === 'union'
+            ? 'Positive'
+            : grp.mode === 'nonzero'
+              ? 'NonZero'
+              : 'EvenOdd';
+        const cs = track(new CS(centered, fillRule));
+        if (!cs.isEmpty()) {
+          const list = graphicsByFil.get(el.filamentId) ?? [];
+          list.push(cs);
+          graphicsByFil.set(el.filamentId, list);
+        }
+      }
     }
 
     // Union 2D par filament + découpe dans les limites de la face avant + non-chevauchement entre filaments

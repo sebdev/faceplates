@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Compass,
   Grid,
-  Magnet,
   Minus,
   Plus,
   Shield,
@@ -600,49 +599,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </div>
 
         <div className="panel-section">
-          <h3 className="panel-title">Placement Automatique</h3>
-          <div className="field">
-            <label>Distance du bord (mm)</label>
-            <input
-              type="number"
-              step="0.5"
-              min="2.5"
-              max="20"
-              className="input"
-              value={magnetDefaults.edgeOffset}
-              onChange={(e) =>
-                store.updateMagnetDefaults({ edgeOffset: Number(e.target.value) }, false)
-              }
-            />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+          <h3 className="panel-title">Grille Switchology</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <button
-              className="btn btn-full"
-              onClick={() => store.applyAutoMagnets('grid-intersections')}
+              className="btn btn-primary btn-full"
+              onClick={() => store.applyAutoMagnets()}
             >
               <Grid size={13} />
-              Grille Switchology + 4 coins
-            </button>
-            <button
-              className="btn btn-full"
-              onClick={() => store.applyAutoMagnets('perimeter')}
-            >
-              <Magnet size={13} />
-              Périmètre (coins + bords)
-            </button>
-            <button
-              className="btn btn-full"
-              onClick={() => store.applyAutoMagnets('perimeter-and-grid')}
-            >
-              <Magnet size={13} />
-              Périmètre + Intersections grille
-            </button>
-            <button
-              className="btn btn-full"
-              onClick={() => store.applyAutoMagnets('corners')}
-            >
-              4 coins uniquement
+              Appliquer la grille Switchology
             </button>
             <button className="btn btn-danger btn-full" onClick={store.clearMagnets}>
               <Trash2 size={13} />

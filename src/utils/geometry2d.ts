@@ -198,14 +198,24 @@ export function getMagnetPocketPolygon(magnet: MagnetPocket): Pt2[] {
   return roundedRectPolygon(magnet.x - w / 2, magnet.y - h / 2, w, h, 0.4, 4);
 }
 
+export interface PolyGroup {
+  polys: Pt2[][];
+  /**
+   * 'union' = tous les polygones sont des pleins unis entre eux ;
+   * 'nonzero' = contours orientés (pleins + trous internes) tolérant les chevauchements ;
+   * 'evenodd' = contours avec trous internes (ex. glyphes TTF, anneaux)
+   */
+  mode: 'union' | 'nonzero' | 'evenodd';
+}
+
 /**
- * Convertit un élément graphique 2D en polygones fermés prêts pour le rendu,
- * le moteur CSG 3D (CrossSection EvenOdd) et les exports SVG/DXF.
+ * Convertit un élément graphique 2D en groupes de polygones avec règle de remplissage exacte
+ * (évite tout artefact EvenOdd aux chevauchements de segments, flèches, cadres et icônes).
  */
-export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
+export function graphicToPolyGroups2D(el: GraphicElement): PolyGroup[] {
   switch (el.type) {
-    case 'text':
-      return textToPolygons2D(
+    case 'text': {
+      const polys = textToPolygons2D(
         el.text,
         el.x,
         el.y,
@@ -215,6 +225,8 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
         el.align,
         el.rotation
       );
+      return polys.length ? [{ polys, mode: 'evenodd' }] : [];
+    }
 
     case 'line': {
       const polys: Pt2[][] = [];
@@ -238,7 +250,7 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
           d += dash + gap;
         }
       }
-      return transformPolygons(polys, el.x, el.y, el.rotation);
+      return [{ polys: transformPolygons(polys, el.x, el.y, el.rotation), mode: 'union' }];
     }
 
     case 'arrow': {
@@ -265,7 +277,6 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
         if (shaft) polys.push(shaft);
       }
 
-      // Pointe fin
       polys.push([
         [dx, dy],
         [dx - ux * hs + nx * hw, dy - uy * hs + ny * hw],
@@ -280,19 +291,22 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
         ]);
       }
 
-      return transformPolygons(polys, el.x, el.y, el.rotation);
+      return [{ polys: transformPolygons(polys, el.x, el.y, el.rotation), mode: 'union' }];
     }
 
     case 'box': {
-      const polys: Pt2[][] = [];
       const w = el.width;
       const h = el.height;
       const sw = el.strokeWidth;
       const r = Math.min(el.cornerRadius, w / 2 - 0.1, h / 2 - 0.1);
 
       if (el.filled) {
-        polys.push(roundedRectPolygon(0, 0, w, h, r, 8));
-        return transformPolygons(polys, el.x, el.y, el.rotation);
+        return [
+          {
+            polys: transformPolygons([roundedRectPolygon(0, 0, w, h, r, 10)], el.x, el.y, el.rotation),
+            mode: 'union',
+          },
+        ];
       }
 
       const title = el.title?.trim() ?? '';
@@ -300,69 +314,72 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
       const tFont = el.fontId ?? 'barlow';
 
       if (!title) {
-        // Contour complet (extérieur + trou intérieur pour EvenOdd)
-        const outer = roundedRectPolygon(-sw / 2, -sw / 2, w + sw, h + sw, r + sw / 2, 8);
+        const outer = roundedRectPolygon(-sw / 2, -sw / 2, w + sw, h + sw, r + sw / 2, 10);
         const inner = roundedRectPolygon(
           sw / 2,
           sw / 2,
           Math.max(0.2, w - sw),
           Math.max(0.2, h - sw),
           Math.max(0, r - sw / 2),
-          8
+          10
         ).reverse();
-        polys.push(outer, inner);
-      } else {
-        // Cadre ouvert en haut autour du titre (style panneau aviation F/A-18)
-        const titleW = measureTextWidth(title, tSize, tFont, 0.25);
-        const gapPad = 1.8;
-        const gapHalf = Math.min(w / 2 - r - 1, titleW / 2 + gapPad);
-        const midX = w / 2;
-        const gapLeft = Math.max(r + 0.5, midX - gapHalf);
-        const gapRight = Math.min(w - r - 0.5, midX + gapHalf);
-
-        // Construire le chemin de bordure comme polyligne de segments épais
-        const pathPts: Pt2[] = [];
-        const pushArc = (cx: number, cy: number, rad: number, a0: number, a1: number, segs = 6) => {
-          if (rad <= 0.05) {
-            pathPts.push([cx, cy]);
-            return;
-          }
-          for (let i = 0; i <= segs; i++) {
-            const a = a0 + ((a1 - a0) * i) / segs;
-            pathPts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]);
-          }
-        };
-
-        pathPts.push([gapRight, 0]);
-        pushArc(w - r, r, r, -Math.PI / 2, 0);
-        pushArc(w - r, h - r, r, 0, Math.PI / 2);
-        pushArc(r, h - r, r, Math.PI / 2, Math.PI);
-        pushArc(r, r, r, Math.PI, (3 * Math.PI) / 2);
-        pathPts.push([gapLeft, 0]);
-
-        for (let i = 0; i < pathPts.length - 1; i++) {
-          const seg = thickenSegment(pathPts[i], pathPts[i + 1], sw);
-          if (seg) polys.push(seg);
-          // Disque aux jonctions pour un coin sans encoche
-          polys.push(circlePolygon(pathPts[i][0], pathPts[i][1], sw / 2, 10));
-        }
-        polys.push(circlePolygon(pathPts[pathPts.length - 1][0], pathPts[pathPts.length - 1][1], sw / 2, 10));
-
-        // Polygones du titre centré sur le bord supérieur
-        const titlePolys = textToPolygons2D(title, midX, 0, tSize, tFont, 0.25, 'center', 0);
-        polys.push(...titlePolys);
+        return [{ polys: transformPolygons([outer, inner], el.x, el.y, el.rotation), mode: 'evenodd' }];
       }
 
-      return transformPolygons(polys, el.x, el.y, el.rotation);
+      const borderPolys: Pt2[][] = [];
+      const titleW = measureTextWidth(title, tSize, tFont, 0.25);
+      const gapPad = 1.8;
+      const gapHalf = Math.min(w / 2 - r - 1, titleW / 2 + gapPad);
+      const midX = w / 2;
+      const gapLeft = Math.max(r + 0.5, midX - gapHalf);
+      const gapRight = Math.min(w - r - 0.5, midX + gapHalf);
+
+      const pathPts: Pt2[] = [];
+      const pushArc = (cx: number, cy: number, rad: number, a0: number, a1: number, segs = 8) => {
+        if (rad <= 0.05) {
+          pathPts.push([cx, cy]);
+          return;
+        }
+        for (let i = 0; i <= segs; i++) {
+          const a = a0 + ((a1 - a0) * i) / segs;
+          pathPts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]);
+        }
+      };
+
+      pathPts.push([gapRight, 0]);
+      pushArc(w - r, r, r, -Math.PI / 2, 0);
+      pushArc(w - r, h - r, r, 0, Math.PI / 2);
+      pushArc(r, h - r, r, Math.PI / 2, Math.PI);
+      pushArc(r, r, r, Math.PI, (3 * Math.PI) / 2);
+      pathPts.push([gapLeft, 0]);
+
+      for (let i = 0; i < pathPts.length - 1; i++) {
+        const seg = thickenSegment(pathPts[i], pathPts[i + 1], sw);
+        if (seg) borderPolys.push(seg);
+        borderPolys.push(circlePolygon(pathPts[i][0], pathPts[i][1], sw / 2, 12));
+      }
+      borderPolys.push(
+        circlePolygon(pathPts[pathPts.length - 1][0], pathPts[pathPts.length - 1][1], sw / 2, 12)
+      );
+
+      const titlePolys = textToPolygons2D(title, midX, 0, tSize, tFont, 0.25, 'center', 0);
+      const groups: PolyGroup[] = [
+        { polys: transformPolygons(borderPolys, el.x, el.y, el.rotation), mode: 'union' },
+      ];
+      if (titlePolys.length > 0) {
+        groups.push({
+          polys: transformPolygons(titlePolys, el.x, el.y, el.rotation),
+          mode: 'evenodd',
+        });
+      }
+      return groups;
     }
 
     case 'radial': {
       const polys: Pt2[][] = [];
       const steps = Math.max(2, Math.round(el.steps));
-      // Angle 0° = vers le haut (12h), sens horaire
       for (let i = 0; i < steps; i++) {
-        const deg =
-          el.startAngle + ((el.endAngle - el.startAngle) * i) / (steps - 1);
+        const deg = el.startAngle + ((el.endAngle - el.startAngle) * i) / (steps - 1);
         const rad = ((deg - 90) * Math.PI) / 180;
         const p1: Pt2 = [Math.cos(rad) * el.radius, Math.sin(rad) * el.radius];
         const p2: Pt2 = [
@@ -374,7 +391,7 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
       }
 
       if (el.showArc) {
-        const arcSegs = Math.max(12, Math.ceil(Math.abs(el.endAngle - el.startAngle) / 8));
+        const arcSegs = Math.max(16, Math.ceil(Math.abs(el.endAngle - el.startAngle) / 6));
         const rOuter = el.radius + el.strokeWidth / 2;
         const rInner = Math.max(0.5, el.radius - el.strokeWidth / 2);
         const ribbon: Pt2[] = [];
@@ -391,7 +408,7 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
         polys.push(ribbon);
       }
 
-      return transformPolygons(polys, el.x, el.y, el.rotation);
+      return [{ polys: transformPolygons(polys, el.x, el.y, el.rotation), mode: 'union' }];
     }
 
     case 'icon': {
@@ -399,9 +416,16 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
       const scaled = icon.polygons.map((poly) =>
         poly.map(([px, py]): Pt2 => [px * el.size, py * el.size])
       );
-      return transformPolygons(scaled, el.x, el.y, el.rotation);
+      return [{ polys: transformPolygons(scaled, el.x, el.y, el.rotation), mode: 'nonzero' }];
     }
   }
+}
+
+/**
+ * Convertit un élément graphique 2D en liste plate de polygones (utile pour SVG/DXF).
+ */
+export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
+  return graphicToPolyGroups2D(el).flatMap((g) => g.polys);
 }
 
 export function polygonsToSvgPath(polys: Pt2[][]): string {
@@ -511,24 +535,12 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
   });
 }
 
-export type AutoMagnetPattern =
-  | 'corners'
-  | 'perimeter'
-  | 'grid-intersections'
-  | 'perimeter-and-grid';
-
 /**
- * Génère automatiquement un ensemble de poches d'aimants en évitant les découpes
+ * Génère automatiquement les poches d'aimants aux intersections de la grille Switchology
+ * (points d'ancrage entre modules), en évitant automatiquement toute collision avec les découpes.
  */
-export function generateAutoMagnets(
-  project: FaceplateProject,
-  pattern: AutoMagnetPattern
-): MagnetPocket[] {
+export function generateAutoMagnets(project: FaceplateProject): MagnetPocket[] {
   const { plate, magnetDefaults } = project;
-  const off = Math.max(
-    magnetDefaults.edgeOffset,
-    (magnetDefaults.shape === 'circle' ? magnetDefaults.diameter : Math.max(magnetDefaults.width, magnetDefaults.height)) / 2 + 1.5
-  );
 
   const coords: Array<[number, number]> = [];
   const addUnique = (x: number, y: number) => {
@@ -539,39 +551,12 @@ export function generateAutoMagnets(
     coords.push([rx, ry]);
   };
 
-  if (pattern === 'corners' || pattern === 'perimeter' || pattern === 'perimeter-and-grid') {
-    addUnique(off, off);
-    addUnique(plate.width - off, off);
-    addUnique(off, plate.height - off);
-    addUnique(plate.width - off, plate.height - off);
-  }
+  const { originX, originY } = getGridOrigin(plate);
 
-  if (pattern === 'perimeter' || pattern === 'perimeter-and-grid') {
-    const midCols = Math.max(1, Math.round(plate.width / 65));
-    for (let i = 1; i < midCols; i++) {
-      const x = (plate.width * i) / midCols;
-      addUnique(x, off);
-      addUnique(x, plate.height - off);
-    }
-    if (plate.height >= 90) {
-      addUnique(off, plate.height / 2);
-      addUnique(plate.width - off, plate.height / 2);
-    }
-  }
-
-  if (pattern === 'grid-intersections' || pattern === 'perimeter-and-grid') {
-    const { originX, originY } = getGridOrigin(plate);
-    // Coins extérieurs proches de la grille + intersections internes
-    if (pattern === 'grid-intersections') {
-      addUnique(off, off);
-      addUnique(plate.width - off, off);
-      addUnique(off, plate.height - off);
-      addUnique(plate.width - off, plate.height - off);
-    }
-    for (let c = 1; c < plate.cols; c++) {
-      for (let r = 1; r < plate.rows; r++) {
-        addUnique(originX + c * plate.cellWidth, originY + r * plate.cellHeight);
-      }
+  // Intersections de la grille Switchology (vis/points d'ancrage entre modules)
+  for (let c = 1; c < plate.cols; c++) {
+    for (let r = 1; r < plate.rows; r++) {
+      addUnique(originX + c * plate.cellWidth, originY + r * plate.cellHeight);
     }
   }
 
@@ -591,7 +576,7 @@ export function generateAutoMagnets(
   // Filtrer uniquement ceux qui ne rentrent pas en collision directe avec un trou existant
   const testProject: FaceplateProject = { ...project, magnets: rawMagnets };
   const diags = analyzeMagnets(testProject);
-  return rawMagnets.filter((m, i) => {
+  return rawMagnets.filter((_, i) => {
     const d = diags[i];
     return !d.messages.some((msg) => msg.includes('Collision') || msg.includes('Sort du bord'));
   });
