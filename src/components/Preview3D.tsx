@@ -132,7 +132,7 @@ export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
     if (!container) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0c1017');
+    scene.background = new THREE.Color('#dde3ec');
     sceneRef.current = scene;
 
     const width = container.clientWidth || 800;
@@ -171,9 +171,9 @@ export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
     bottomLight.position.set(40, 80, -180);
     scene.add(bottomLight);
 
-    // Plateau d'impression virtuel 256×256 mm (style Bambu / Prusa)
+    // Plateau d'impression virtuel 256×256 mm (style Bambu / Prusa) adapté au fond gris clair
     const bedGroup = new THREE.Group();
-    const gridHelper = new THREE.GridHelper(256, 25, '#334155', '#1e293b');
+    const gridHelper = new THREE.GridHelper(256, 25, '#8fa0b5', '#bec8d6');
     gridHelper.rotation.x = Math.PI / 2; // Aligner sur le plan XY (Z = 0)
     gridHelper.position.z = -0.05;
     bedGroup.add(gridHelper);
@@ -181,9 +181,9 @@ export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
     const bedPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(256, 256),
       new THREE.MeshBasicMaterial({
-        color: '#0f172a',
+        color: '#cdd6e2',
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.45,
         side: THREE.DoubleSide,
       })
     );
