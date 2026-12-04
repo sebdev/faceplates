@@ -1,4 +1,7 @@
 import * as opentype from 'opentype.js';
+import barlowFontUrl from '../assets/fonts/BarlowCondensed-Bold.ttf?url';
+import chakraFontUrl from '../assets/fonts/ChakraPetch-Bold.ttf?url';
+import sharetechFontUrl from '../assets/fonts/ShareTechMono-Regular.ttf?url';
 import { FontId } from '../types/project';
 
 export type Pt2 = [number, number];
@@ -15,19 +18,19 @@ export const FONT_LIST: FontMeta[] = [
     id: 'barlow',
     name: 'Barlow Condensed (Aviation)',
     cssFamily: '"Barlow Condensed", sans-serif',
-    url: '/fonts/BarlowCondensed-Bold.ttf',
+    url: barlowFontUrl,
   },
   {
     id: 'chakra',
     name: 'Chakra Petch (Sci-Fi / Switchology)',
     cssFamily: '"Chakra Petch", sans-serif',
-    url: '/fonts/ChakraPetch-Bold.ttf',
+    url: chakraFontUrl,
   },
   {
     id: 'sharetech',
     name: 'Share Tech Mono (Technique)',
     cssFamily: '"Share Tech Mono", monospace',
-    url: '/fonts/ShareTechMono-Regular.ttf',
+    url: sharetechFontUrl,
   },
 ];
 
