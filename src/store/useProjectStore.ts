@@ -13,10 +13,25 @@ import {
 import {
   generateAutoMagnets,
   getGridCellCenter,
+  getModuleSpan,
+  modulesOverlapOnGrid,
 } from '../utils/geometry2d';
 
 const STORAGE_KEY = 'faceplate_studio_project_v1';
 const MAX_HISTORY = 50;
+
+function normalizeGridModules(project: FaceplateProject): FaceplateProject {
+  const { plate } = project;
+  const modules = project.modules.map((m) => {
+    if (!m.gridLocked) return m;
+    const { colSpan, rowSpan } = getModuleSpan(m.moduleId, m.rotation);
+    const col = Math.max(0, Math.min(Math.max(0, plate.cols - colSpan), m.col));
+    const row = Math.max(0, Math.min(Math.max(0, plate.rows - rowSpan), m.row));
+    const center = getGridCellCenter(plate, col, row, colSpan, rowSpan);
+    return { ...m, col, row, ...center };
+  });
+  return { ...project, modules };
+}
 
 function loadInitialProject(): FaceplateProject {
   try {
@@ -24,7 +39,7 @@ function loadInitialProject(): FaceplateProject {
     if (raw) {
       const parsed = JSON.parse(raw) as FaceplateProject;
       if (parsed && parsed.plate && Array.isArray(parsed.modules)) {
-        return parsed;
+        return normalizeGridModules(parsed);
       }
     }
   } catch {
@@ -107,12 +122,13 @@ export function useProjectStore() {
     (patch: Partial<PlateConfig>) => {
       commit((p) => {
         const plate = { ...p.plate, ...patch };
-        // Recalculer automatiquement les positions des modules verrouillés sur la grille
+        // Recalculer automatiquement les positions des modules verrouillés sur la grille (y compris multi-slots)
         const modules = p.modules.map((m) => {
           if (!m.gridLocked) return m;
-          const clampedCol = Math.max(0, Math.min(plate.cols - 1, m.col));
-          const clampedRow = Math.max(0, Math.min(plate.rows - 1, m.row));
-          const center = getGridCellCenter(plate, clampedCol, clampedRow);
+          const { colSpan, rowSpan } = getModuleSpan(m.moduleId, m.rotation);
+          const clampedCol = Math.max(0, Math.min(Math.max(0, plate.cols - colSpan), m.col));
+          const clampedRow = Math.max(0, Math.min(Math.max(0, plate.rows - rowSpan), m.row));
+          const center = getGridCellCenter(plate, clampedCol, clampedRow, colSpan, rowSpan);
           return { ...m, col: clampedCol, row: clampedRow, ...center };
         });
         return { ...p, plate, modules };
@@ -134,16 +150,26 @@ export function useProjectStore() {
     (col: number, row: number, moduleId: string) => {
       const newId = uid('mod');
       commit((p) => {
-        const center = getGridCellCenter(p.plate, col, row);
-        const filtered = p.modules.filter(
-          (m) => !(m.gridLocked && m.col === col && m.row === row)
-        );
+        const { colSpan, rowSpan } = getModuleSpan(moduleId, 0);
+        const clampedCol = Math.max(0, Math.min(Math.max(0, p.plate.cols - colSpan), col));
+        const clampedRow = Math.max(0, Math.min(Math.max(0, p.plate.rows - rowSpan), row));
+        const newRect = { col: clampedCol, row: clampedRow, colSpan, rowSpan };
+        const center = getGridCellCenter(p.plate, clampedCol, clampedRow, colSpan, rowSpan);
+
+        const filtered = p.modules.filter((m) => {
+          if (!m.gridLocked) return true;
+          const span = getModuleSpan(m.moduleId, m.rotation);
+          return !modulesOverlapOnGrid(
+            { col: m.col, row: m.row, colSpan: span.colSpan, rowSpan: span.rowSpan },
+            newRect
+          );
+        });
         const mod: PlacedModule = {
           id: newId,
           moduleId,
           gridLocked: true,
-          col,
-          row,
+          col: clampedCol,
+          row: clampedRow,
           x: center.x,
           y: center.y,
           rotation: 0,
@@ -182,20 +208,46 @@ export function useProjectStore() {
   const updateModule = useCallback(
     (id: string, patch: Partial<PlacedModule>, recordHistory = true) => {
       commit(
-        (p) => ({
-          ...p,
-          modules: p.modules.map((m) => {
-            if (m.id !== id) return m;
-            const next = { ...m, ...patch };
-            if (next.gridLocked && (patch.col !== undefined || patch.row !== undefined || patch.gridLocked === true)) {
-              const col = Math.max(0, Math.min(p.plate.cols - 1, next.col));
-              const row = Math.max(0, Math.min(p.plate.rows - 1, next.row));
-              const center = getGridCellCenter(p.plate, col, row);
-              return { ...next, col, row, ...center };
-            }
-            return next;
-          }),
-        }),
+        (p) => {
+          const target = p.modules.find((m) => m.id === id);
+          if (!target) return p;
+          const next = { ...target, ...patch };
+          const needsGridRecalc =
+            next.gridLocked &&
+            (patch.col !== undefined ||
+              patch.row !== undefined ||
+              patch.rotation !== undefined ||
+              patch.moduleId !== undefined ||
+              patch.gridLocked === true);
+
+          if (!needsGridRecalc) {
+            return {
+              ...p,
+              modules: p.modules.map((m) => (m.id === id ? next : m)),
+            };
+          }
+
+          const { colSpan, rowSpan } = getModuleSpan(next.moduleId, next.rotation);
+          const col = Math.max(0, Math.min(Math.max(0, p.plate.cols - colSpan), next.col));
+          const row = Math.max(0, Math.min(Math.max(0, p.plate.rows - rowSpan), next.row));
+          const center = getGridCellCenter(p.plate, col, row, colSpan, rowSpan);
+          const updatedMod: PlacedModule = { ...next, col, row, ...center };
+          const newRect = { col, row, colSpan, rowSpan };
+
+          // Supprimer d'éventuels modules recouverts par la nouvelle empreinte multi-slots
+          const modules = p.modules
+            .filter((m) => {
+              if (m.id === id || !m.gridLocked) return true;
+              const sp = getModuleSpan(m.moduleId, m.rotation);
+              return !modulesOverlapOnGrid(
+                { col: m.col, row: m.row, colSpan: sp.colSpan, rowSpan: sp.rowSpan },
+                newRect
+              );
+            })
+            .map((m) => (m.id === id ? updatedMod : m));
+
+          return { ...p, modules };
+        },
         recordHistory
       );
     },

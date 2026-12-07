@@ -15,6 +15,7 @@ import { MODULE_CATALOG } from '../data/modules';
 import { PLATE_PRESETS } from '../data/presets';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab, GraphicElement } from '../types/project';
+import { ModuleThumbnail } from './ModuleHardwareSvg';
 
 interface LeftSidebarProps {
   store: ProjectStore;
@@ -291,7 +292,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               ['toggle', 'Toggles'],
               ['button', 'Boutons'],
               ['rotary', 'Rotatifs'],
-              ['analog', 'Axes'],
+              ['analog', 'Axes / Leviers'],
               ['custom', 'Custom'],
             ].map(([cat, label]) => (
               <button
@@ -305,31 +306,57 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </div>
 
           <div className="module-list">
-            {filtered.map((m) => (
-              <div
-                key={m.id}
-                className={`module-card ${activeModuleTool === m.id ? 'active' : ''}`}
-                onClick={() =>
-                  onSelectModuleTool(activeModuleTool === m.id ? null : m.id)
-                }
-              >
-                <div className="module-card-title">
-                  <span>{m.name}</span>
-                  <button
-                    className="btn btn-sm"
-                    style={{ padding: '2px 6px', fontSize: 10.5 }}
-                    title="Ajouter en placement libre au centre"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      store.addFreeModule(m.id);
-                    }}
-                  >
-                    <Plus size={11} /> Libre
-                  </button>
+            {filtered.map((m) => {
+              const isMulti = m.colSpan > 1 || m.rowSpan > 1;
+              const slotCount = m.colSpan * m.rowSpan;
+              return (
+                <div
+                  key={m.id}
+                  className={`module-card ${activeModuleTool === m.id ? 'active' : ''}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}
+                  onClick={() =>
+                    onSelectModuleTool(activeModuleTool === m.id ? null : m.id)
+                  }
+                >
+                  <ModuleThumbnail moduleId={m.id} />
+                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div className="module-card-title" style={{ gap: 4 }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {m.name}
+                      </span>
+                      <span
+                        className="badge"
+                        style={
+                          isMulti
+                            ? {
+                                background: 'rgba(245, 158, 11, 0.16)',
+                                borderColor: 'rgba(245, 158, 11, 0.45)',
+                                color: '#fbbf24',
+                                flexShrink: 0,
+                              }
+                            : { flexShrink: 0 }
+                        }
+                        title={`${slotCount} emplacement${slotCount > 1 ? 's' : ''} (${m.colSpan}×${m.rowSpan})`}
+                      >
+                        {m.colSpan}×{m.rowSpan}
+                      </span>
+                      <button
+                        className="btn btn-sm"
+                        style={{ padding: '2px 5px', fontSize: 10.5, flexShrink: 0 }}
+                        title="Ajouter en placement libre au centre"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          store.addFreeModule(m.id);
+                        }}
+                      >
+                        <Plus size={11} />
+                      </button>
+                    </div>
+                    <span className="module-card-desc">{m.description}</span>
+                  </div>
                 </div>
-                <span className="module-card-desc">{m.description}</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </aside>

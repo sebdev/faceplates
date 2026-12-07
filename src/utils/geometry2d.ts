@@ -33,6 +33,73 @@ export function getGridCellCenter(
   };
 }
 
+/**
+ * Retourne l'emprise effective (colonnes × lignes) d'un module en tenant compte de sa rotation (90°/270°).
+ */
+export function getModuleSpan(
+  moduleId: string,
+  rotation: 0 | 90 | 180 | 270 = 0
+): { colSpan: number; rowSpan: number } {
+  const def = getModuleDef(moduleId);
+  const swapped = rotation === 90 || rotation === 270;
+  return {
+    colSpan: swapped ? def.rowSpan : def.colSpan,
+    rowSpan: swapped ? def.colSpan : def.rowSpan,
+  };
+}
+
+/**
+ * Teste si deux modules sur grille occupent au moins une cellule en commun.
+ */
+export function modulesOverlapOnGrid(
+  a: { col: number; row: number; colSpan: number; rowSpan: number },
+  b: { col: number; row: number; colSpan: number; rowSpan: number }
+): boolean {
+  return (
+    a.col < b.col + b.colSpan &&
+    a.col + a.colSpan > b.col &&
+    a.row < b.row + b.rowSpan &&
+    a.row + a.rowSpan > b.row
+  );
+}
+
+/**
+ * Teste si une cellule (col, row) est occupée par au moins un module verrouillé sur la grille.
+ */
+export function isGridCellOccupied(
+  modules: PlacedModule[],
+  col: number,
+  row: number
+): boolean {
+  return modules.some((m) => {
+    if (!m.gridLocked) return false;
+    const { colSpan, rowSpan } = getModuleSpan(m.moduleId, m.rotation);
+    return col >= m.col && col < m.col + colSpan && row >= m.row && row < m.row + rowSpan;
+  });
+}
+
+/**
+ * Teste si une intersection interne (c, r) de la grille se trouve à l'intérieur d'un module multi-emplacements
+ * (dans ce cas, il n'y a ni vis ni aimant à cet endroit).
+ */
+export function isIntersectionInsideModule(
+  modules: PlacedModule[],
+  c: number,
+  r: number
+): boolean {
+  return modules.some((m) => {
+    if (!m.gridLocked) return false;
+    const { colSpan, rowSpan } = getModuleSpan(m.moduleId, m.rotation);
+    if (colSpan === 1 && rowSpan === 1) return false;
+    // Strictement à l'intérieur ou traversant l'axe interne d'un module 2×2 / 1×2 / 1×3
+    const insideX = c > m.col && c < m.col + colSpan;
+    const insideY = r > m.row && r < m.row + rowSpan;
+    const onSpanX = c >= m.col && c <= m.col + colSpan;
+    const onSpanY = r >= m.row && r <= m.row + rowSpan;
+    return (insideX && insideY) || (insideX && onSpanY && rowSpan > 1) || (insideY && onSpanX && colSpan > 1);
+  });
+}
+
 export function rotatePoint(x: number, y: number, deg: number): Pt2 {
   if (!deg) return [x, y];
   const r = (deg * Math.PI) / 180;
@@ -553,9 +620,10 @@ export function generateAutoMagnets(project: FaceplateProject): MagnetPocket[] {
 
   const { originX, originY } = getGridOrigin(plate);
 
-  // Intersections de la grille Switchology (vis/points d'ancrage entre modules)
+  // Intersections de la grille Switchology (vis/points d'ancrage entre modules, hors intérieur des multi-slots)
   for (let c = 1; c < plate.cols; c++) {
     for (let r = 1; r < plate.rows; r++) {
+      if (isIntersectionInsideModule(project.modules, c, r)) continue;
       addUnique(originX + c * plate.cellWidth, originY + r * plate.cellHeight);
     }
   }

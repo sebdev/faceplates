@@ -12,7 +12,7 @@ import { getModuleDef, MODULE_CATALOG } from '../data/modules';
 import { ProjectStore } from '../store/useProjectStore';
 import { FontId, GraphicElement } from '../types/project';
 import { FONT_LIST } from '../utils/fontEngine';
-import { MagnetDiagnostic } from '../utils/geometry2d';
+import { getModuleSpan, MagnetDiagnostic } from '../utils/geometry2d';
 
 interface RightInspectorProps {
   store: ProjectStore;
@@ -94,36 +94,48 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             Verrouillé sur la grille Switchology
           </label>
 
-          {selectedModule.gridLocked ? (
-            <div className="field-grid" style={{ marginTop: 6 }}>
-              <div className="field">
-                <label>Colonne (1–{project.plate.cols})</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={project.plate.cols}
-                  className="input"
-                  value={selectedModule.col + 1}
-                  onChange={(e) =>
-                    store.updateModule(selectedModule.id, { col: Number(e.target.value) - 1 })
-                  }
-                />
+          {selectedModule.gridLocked ? (() => {
+            const { colSpan, rowSpan } = getModuleSpan(selectedModule.moduleId, selectedModule.rotation);
+            const maxCol = Math.max(1, project.plate.cols - colSpan + 1);
+            const maxRow = Math.max(1, project.plate.rows - rowSpan + 1);
+            return (
+              <div style={{ marginTop: 6 }}>
+                {(colSpan > 1 || rowSpan > 1) && (
+                  <div style={{ fontSize: 11, color: '#fbbf24', marginBottom: 6 }}>
+                    Emprise : <strong>{colSpan}×{rowSpan}</strong> ({colSpan * rowSpan} emplacements)
+                  </div>
+                )}
+                <div className="field-grid">
+                  <div className="field">
+                    <label>Colonne (1–{maxCol})</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={maxCol}
+                      className="input"
+                      value={selectedModule.col + 1}
+                      onChange={(e) =>
+                        store.updateModule(selectedModule.id, { col: Number(e.target.value) - 1 })
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Ligne (1–{maxRow})</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={maxRow}
+                      className="input"
+                      value={selectedModule.row + 1}
+                      onChange={(e) =>
+                        store.updateModule(selectedModule.id, { row: Number(e.target.value) - 1 })
+                      }
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="field">
-                <label>Ligne (1–{project.plate.rows})</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={project.plate.rows}
-                  className="input"
-                  value={selectedModule.row + 1}
-                  onChange={(e) =>
-                    store.updateModule(selectedModule.id, { row: Number(e.target.value) - 1 })
-                  }
-                />
-              </div>
-            </div>
-          ) : (
+            );
+          })() : (
             <div className="field-grid" style={{ marginTop: 6 }}>
               <div className="field">
                 <label>Centre X (mm)</label>

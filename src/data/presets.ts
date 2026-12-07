@@ -151,7 +151,7 @@ export function createEmptyProject(): FaceplateProject {
 
 export function createFA18Preset(): FaceplateProject {
   const plate = makeBasePlate();
-  const c = (col: number, row: number) => getGridCellCenter(plate, col, row);
+  const c = (col: number, row: number, cs = 1, rs = 1) => getGridCellCenter(plate, col, row, cs, rs);
 
   const project: FaceplateProject = {
     version: 1,
@@ -163,7 +163,7 @@ export function createFA18Preset(): FaceplateProject {
       { id: 'm2', moduleId: 'large-toggle', gridLocked: true, col: 1, row: 0, ...c(1, 0), rotation: 0 },
       { id: 'm3', moduleId: 'dual-toggle', gridLocked: true, col: 2, row: 0, ...c(2, 0), rotation: 0 },
       { id: 'm4', moduleId: 'rotary-selector', gridLocked: true, col: 3, row: 0, ...c(3, 0), rotation: 0 },
-      { id: 'm5', moduleId: 'rotary-encoder', gridLocked: true, col: 4, row: 0, ...c(4, 0), rotation: 0 },
+      { id: 'm5', moduleId: 'dual-encoder', gridLocked: true, col: 4, row: 0, ...c(4, 0), rotation: 0 },
 
       { id: 'm6', moduleId: 'push-button-16', gridLocked: true, col: 0, row: 1, ...c(0, 1), rotation: 0 },
       { id: 'm7', moduleId: 'key-single', gridLocked: true, col: 1, row: 1, ...c(1, 1), rotation: 0 },
@@ -175,7 +175,7 @@ export function createFA18Preset(): FaceplateProject {
       { id: 'm12', moduleId: 'large-toggle', gridLocked: true, col: 1, row: 2, ...c(1, 2), rotation: 0 },
       { id: 'm13', moduleId: 'dual-toggle', gridLocked: true, col: 2, row: 2, ...c(2, 2), rotation: 0 },
       { id: 'm14', moduleId: 'mini-joystick', gridLocked: true, col: 3, row: 2, ...c(3, 2), rotation: 0 },
-      { id: 'm15', moduleId: 'slider-vertical', gridLocked: true, col: 4, row: 2, ...c(4, 2), rotation: 0 },
+      { id: 'm15', moduleId: 'rotary-analog', gridLocked: true, col: 4, row: 2, ...c(4, 2), rotation: 0 },
     ],
     graphics: [
       // Cadres de regroupement aéronautiques
@@ -263,7 +263,7 @@ export function createFA18Preset(): FaceplateProject {
 
 export function createStarCitizenPreset(): FaceplateProject {
   const plate = makeBasePlate();
-  const c = (col: number, row: number) => getGridCellCenter(plate, col, row);
+  const c = (col: number, row: number, cs = 1, rs = 1) => getGridCellCenter(plate, col, row, cs, rs);
 
   const project: FaceplateProject = {
     version: 1,
@@ -274,40 +274,28 @@ export function createStarCitizenPreset(): FaceplateProject {
       { id: 'sc1', moduleId: 'large-toggle', gridLocked: true, col: 0, row: 0, ...c(0, 0), rotation: 0 },
       { id: 'sc2', moduleId: 'large-toggle', gridLocked: true, col: 1, row: 0, ...c(1, 0), rotation: 0 },
       { id: 'sc3', moduleId: 'large-toggle', gridLocked: true, col: 2, row: 0, ...c(2, 0), rotation: 0 },
-      { id: 'sc4', moduleId: 'push-button-16', gridLocked: true, col: 3, row: 0, ...c(3, 0), rotation: 0 },
-      { id: 'sc5', moduleId: 'push-button-16', gridLocked: true, col: 4, row: 0, ...c(4, 0), rotation: 0 },
+      { id: 'sc4', moduleId: 'dual-encoder', gridLocked: true, col: 3, row: 0, ...c(3, 0), rotation: 0 },
+      // Analog Slider 1×3 sur toute la colonne 4
+      { id: 'sc5', moduleId: 'slider-vertical', gridLocked: true, col: 4, row: 0, ...c(4, 0, 1, 3), rotation: 0 },
 
-      { id: 'sc6', moduleId: 'key-single', gridLocked: true, col: 0, row: 1, ...c(0, 1), rotation: 0 },
-      { id: 'sc7', moduleId: 'key-single', gridLocked: true, col: 1, row: 1, ...c(1, 1), rotation: 0 },
-      { id: 'sc8', moduleId: 'key-single', gridLocked: true, col: 2, row: 1, ...c(2, 1), rotation: 0 },
-      { id: 'sc9', moduleId: 'rotary-encoder', gridLocked: true, col: 3, row: 1, ...c(3, 1), rotation: 0 },
-      { id: 'sc10', moduleId: 'rotary-encoder', gridLocked: true, col: 4, row: 1, ...c(4, 1), rotation: 0 },
-
-      { id: 'sc11', moduleId: 'dual-toggle', gridLocked: true, col: 0, row: 2, ...c(0, 2), rotation: 0 },
-      { id: 'sc12', moduleId: 'small-keys-2', gridLocked: true, col: 1, row: 2, ...c(1, 2), rotation: 0 },
-      { id: 'sc13', moduleId: 'small-keys-2', gridLocked: true, col: 2, row: 2, ...c(2, 2), rotation: 0 },
-      { id: 'sc14', moduleId: 'slider-vertical', gridLocked: true, col: 3, row: 2, ...c(3, 2), rotation: 0 },
-      { id: 'sc15', moduleId: 'slider-vertical', gridLocked: true, col: 4, row: 2, ...c(4, 2), rotation: 0 },
+      // 3×3 Keymatrix (2×2 = 4 emplacements) en colonnes 0-1, lignes 1-2
+      { id: 'sc6', moduleId: 'keymatrix-3x3', gridLocked: true, col: 0, row: 1, ...c(0, 1, 2, 2), rotation: 0 },
+      // 3 Keys Module (1×2 = 2 emplacements) en colonne 2, lignes 1-2
+      { id: 'sc7', moduleId: 'small-keys-3', gridLocked: true, col: 2, row: 1, ...c(2, 1, 1, 2), rotation: 0 },
+      { id: 'sc8', moduleId: 'rotary-encoder', gridLocked: true, col: 3, row: 1, ...c(3, 1), rotation: 0 },
+      { id: 'sc9', moduleId: 'mini-joystick', gridLocked: true, col: 3, row: 2, ...c(3, 2), rotation: 0 },
     ],
     graphics: [
       { id: 'sc-b1', type: 'box', x: 5, y: 4, width: 100, height: 31, strokeWidth: 0.7, cornerRadius: 2.5, title: 'SHIP POWER', titleFontSize: 3.2, fontId: 'chakra', rotation: 0, filamentId: 'fil-cyan' },
-      { id: 'sc-b2', type: 'box', x: 108, y: 4, width: 65, height: 31, strokeWidth: 0.7, cornerRadius: 2.5, title: 'QUANTUM', titleFontSize: 3.2, fontId: 'chakra', rotation: 0, filamentId: 'fil-amber' },
       { id: 'sc-t1', type: 'text', x: c(0, 0).x, y: c(0, 0).y + 12, text: 'FLIGHT RDY', fontSize: 2.8, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
       { id: 'sc-t2', type: 'text', x: c(1, 0).x, y: c(1, 0).y + 12, text: 'ENGINES', fontSize: 2.8, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
       { id: 'sc-t3', type: 'text', x: c(2, 0).x, y: c(2, 0).y + 12, text: 'SHIELDS', fontSize: 2.8, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'sc-t4', type: 'text', x: c(3, 0).x, y: c(3, 0).y + 12.5, text: 'SPOOL', fontSize: 2.9, fontId: 'chakra', letterSpacing: 0.3, align: 'center', rotation: 0, filamentId: 'fil-amber' },
-      { id: 'sc-t5', type: 'text', x: c(4, 0).x, y: c(4, 0).y + 12.5, text: 'ENGAGE', fontSize: 2.9, fontId: 'chakra', letterSpacing: 0.3, align: 'center', rotation: 0, filamentId: 'fil-red' },
-      { id: 'sc-t6', type: 'text', x: c(0, 1).x, y: c(0, 1).y - 12.5, text: 'SCM / NAV', fontSize: 2.8, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-cyan' },
-      { id: 'sc-t7', type: 'text', x: c(1, 1).x, y: c(1, 1).y - 12.5, text: 'DECOUPLED', fontSize: 2.6, fontId: 'chakra', letterSpacing: 0.1, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'sc-t8', type: 'text', x: c(2, 1).x, y: c(2, 1).y - 12.5, text: 'VTOL', fontSize: 2.9, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'sc-t9', type: 'text', x: c(3, 1).x, y: c(3, 1).y + 13, text: 'SPD LIMIT', fontSize: 2.7, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'sc-t10', type: 'text', x: c(4, 1).x, y: c(4, 1).y + 13, text: 'MINING PWR', fontSize: 2.6, fontId: 'chakra', letterSpacing: 0.1, align: 'center', rotation: 0, filamentId: 'fil-amber' },
+      { id: 'sc-t4', type: 'text', x: c(3, 0).x, y: c(3, 0).y + 13, text: 'QT / NAV', fontSize: 2.8, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-amber' },
+      { id: 'sc-t5', type: 'text', x: c(3, 1).x, y: c(3, 1).y + 13, text: 'SPD LIMIT', fontSize: 2.7, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
       { id: 'sc-rad1', type: 'radial', x: c(3, 1).x, y: c(3, 1).y, radius: 9.5, tickLength: 2.2, strokeWidth: 0.6, startAngle: -135, endAngle: 135, steps: 9, showArc: true, rotation: 0, filamentId: 'fil-cyan' },
-      { id: 'sc-rad2', type: 'radial', x: c(4, 1).x, y: c(4, 1).y, radius: 9.5, tickLength: 2.2, strokeWidth: 0.6, startAngle: -135, endAngle: 135, steps: 9, showArc: true, rotation: 0, filamentId: 'fil-amber' },
       { id: 'sc-ico1', type: 'icon', x: 97, y: 12, iconId: 'power', size: 6, rotation: 0, filamentId: 'fil-cyan' },
-      { id: 'sc-t11', type: 'text', x: c(0, 2).x, y: c(0, 2).y - 10, text: 'DOORS / LOCK', fontSize: 2.5, fontId: 'chakra', letterSpacing: 0.1, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'sc-t12', type: 'text', x: c(3, 2).x, y: c(3, 2).y - 14.5, text: 'THRUST', fontSize: 2.7, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'sc-t13', type: 'text', x: c(4, 2).x, y: c(4, 2).y - 14.5, text: 'LASER', fontSize: 2.7, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-amber' },
+      { id: 'sc-t12', type: 'text', x: c(4, 0, 1, 3).x, y: 7, text: 'MINING', fontSize: 2.9, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-amber' },
+      { id: 'sc-t13', type: 'text', x: c(3, 2).x, y: c(3, 2).y - 13, text: 'TURRET', fontSize: 2.7, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-cyan' },
     ],
     magnets: [],
     magnetDefaults: { ...DEFAULT_MAGNET_DEFAULTS },

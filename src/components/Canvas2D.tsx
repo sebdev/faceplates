@@ -1,7 +1,10 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Cpu,
   Eye,
   EyeOff,
+  Layers,
+  Lightbulb,
   Magnet,
   Maximize2,
   ZoomIn,
@@ -9,6 +12,7 @@ import {
 } from 'lucide-react';
 import { getModuleDef } from '../data/modules';
 import { ProjectStore } from '../store/useProjectStore';
+import { ModuleHardwareBody, ModuleHardwareDefs } from './ModuleHardwareSvg';
 import {
   AppTab,
   BoxGraphic,
@@ -22,6 +26,8 @@ import {
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
   graphicToPolyGroups2D,
+  isGridCellOccupied,
+  isIntersectionInsideModule,
   MagnetDiagnostic,
   polygonsToSvgPath,
   roundedRectPolygon,
@@ -93,9 +99,16 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [snapMm, setSnapMm] = useState<number>(0.5);
   const [showGuides, setShowGuides] = useState(true);
-  const [showMagnetsXray, setShowMagnetsXray] = useState(true);
+  const [showHardware, setShowHardware] = useState(true);
+  const [showBacklight, setShowBacklight] = useState(true);
+  const [showFaceplateInBuilder, setShowFaceplateInBuilder] = useState(false);
+  const [showMagnetsXray, setShowMagnetsXray] = useState(false);
   const [cursorMm, setCursorMm] = useState<{ x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+
+  const isControlPanelView = activeTab === 'builder' && showHardware && !showFaceplateInBuilder;
+  const shouldShowGraphics = activeTab !== 'builder' || showFaceplateInBuilder;
+  const shouldShowMagnets = activeTab === 'magnets' || showMagnetsXray;
 
   const filamentMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -292,7 +305,12 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   const startMoveModule = (e: React.MouseEvent, mod: PlacedModule) => {
     e.stopPropagation();
     if (activeTab === 'builder' && activeModuleTool && mod.gridLocked) {
-      store.placeModuleInCell(mod.col, mod.row, activeModuleTool);
+      // Calculer la cellule exacte cliquée (important quand on clique sur un module multi-slots !)
+      const mm = clientToMm(e.clientX, e.clientY);
+      const { originX: ox, originY: oy } = getGridOrigin(plate);
+      const targetCol = Math.max(0, Math.min(plate.cols - 1, Math.floor((mm.x - ox) / plate.cellWidth)));
+      const targetRow = Math.max(0, Math.min(plate.rows - 1, Math.floor((mm.y - oy) / plate.cellHeight)));
+      store.placeModuleInCell(targetCol, targetRow, activeModuleTool);
       return;
     }
     setSelection({ kind: 'module', id: mod.id });
@@ -360,6 +378,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             <feDropShadow dx="0" dy="2.5" stdDeviation="3.5" floodColor="#000000" floodOpacity="0.65" />
           </filter>
         </defs>
+        <ModuleHardwareDefs idPrefix="hw" />
 
         {/* Fond quadrillé */}
         <rect
@@ -394,15 +413,28 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           </text>
         </g>
 
-        {/* Corps de la plaque */}
+        {/* Corps de la plaque / Châssis Switchology */}
         <path
           data-bg="true"
           d={plateOutlinePath}
-          fill={baseColor}
-          stroke="#475569"
-          strokeWidth="0.55"
+          fill={isControlPanelView ? '#141820' : baseColor}
+          stroke={isControlPanelView ? '#334155' : '#475569'}
+          strokeWidth={isControlPanelView ? '1.1' : '0.55'}
           filter="url(#plate-shadow)"
         />
+        {isControlPanelView && (
+          <rect
+            x={1.4}
+            y={1.4}
+            width={plate.width - 2.8}
+            height={plate.height - 2.8}
+            rx={Math.max(1, plate.cornerRadius - 1)}
+            fill="none"
+            stroke="rgba(255,255,255,0.06)"
+            strokeWidth="0.4"
+            pointerEvents="none"
+          />
+        )}
 
         {/* Grille Switchology interactive */}
         {plate.gridEnabled && (
@@ -411,48 +443,65 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
               Array.from({ length: plate.cols }).map((__, c) => {
                 const gx = originX + c * plate.cellWidth;
                 const gy = originY + r * plate.cellHeight;
-                const occupied = project.modules.some(
-                  (m) => m.gridLocked && m.col === c && m.row === r
-                );
+                const occupied = isGridCellOccupied(project.modules, c, r);
                 return (
-                  <rect
-                    key={`cell-${c}-${r}`}
-                    x={gx + 0.5}
-                    y={gy + 0.5}
-                    width={plate.cellWidth - 1}
-                    height={plate.cellHeight - 1}
-                    rx={1.5}
-                    fill={
-                      activeTab === 'builder' && !occupied
-                        ? 'rgba(56, 189, 248, 0.04)'
-                        : 'transparent'
-                    }
-                    stroke={
-                      activeTab === 'builder'
-                        ? 'rgba(56, 189, 248, 0.35)'
-                        : 'rgba(148, 163, 184, 0.14)'
-                    }
-                    strokeWidth={activeTab === 'builder' ? 0.35 : 0.22}
-                    strokeDasharray="1.8 1.5"
-                    style={{
-                      cursor: activeTab === 'builder' && activeModuleTool ? 'pointer' : 'default',
-                      pointerEvents: activeTab === 'builder' ? 'all' : 'none',
-                    }}
-                    onClick={(e) => {
-                      if (activeTab === 'builder' && activeModuleTool) {
-                        e.stopPropagation();
-                        store.placeModuleInCell(c, r, activeModuleTool);
+                  <g key={`cell-${c}-${r}`}>
+                    <rect
+                      x={gx + 0.6}
+                      y={gy + 0.6}
+                      width={plate.cellWidth - 1.2}
+                      height={plate.cellHeight - 1.2}
+                      rx={2.0}
+                      fill={
+                        isControlPanelView && !occupied
+                          ? '#0c1016'
+                          : activeTab === 'builder' && !occupied
+                            ? 'rgba(56, 189, 248, 0.04)'
+                            : 'transparent'
                       }
-                    }}
-                  />
+                      stroke={
+                        isControlPanelView && !occupied
+                          ? '#263142'
+                          : activeTab === 'builder'
+                            ? 'rgba(56, 189, 248, 0.35)'
+                            : 'rgba(148, 163, 184, 0.14)'
+                      }
+                      strokeWidth={activeTab === 'builder' ? 0.4 : 0.22}
+                      strokeDasharray={isControlPanelView && !occupied ? 'none' : '1.8 1.5'}
+                      style={{
+                        cursor: activeTab === 'builder' && activeModuleTool ? 'pointer' : 'default',
+                        pointerEvents: activeTab === 'builder' ? 'all' : 'none',
+                      }}
+                      onClick={(e) => {
+                        if (activeTab === 'builder' && activeModuleTool) {
+                          e.stopPropagation();
+                          store.placeModuleInCell(c, r, activeModuleTool);
+                        }
+                      }}
+                    />
+                    {isControlPanelView && !occupied && (
+                      <text
+                        x={gx + plate.cellWidth / 2}
+                        y={gy + plate.cellHeight / 2 + 1}
+                        textAnchor="middle"
+                        fill="#334155"
+                        fontSize="2.7"
+                        fontFamily="Share Tech Mono, monospace"
+                        pointerEvents="none"
+                      >
+                        VIDE
+                      </text>
+                    )}
+                  </g>
                 );
               })
             )}
           </g>
         )}
 
-        {/* Guides d'encombrement visuels des modules (capuchons, écrous, débattements) */}
+        {/* Guides d'encombrement visuels des modules (quand la vue hardware est masquée) */}
         {showGuides &&
+          !showHardware &&
           project.modules.map((mod) => {
             const def = getModuleDef(mod.moduleId);
             return (
@@ -492,25 +541,60 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             );
           })}
 
-        {/* Découpes des modules */}
+        {/* Découpes des modules (toujours présentes sous le hardware ou seules en mode découpes) */}
         {project.modules.map((mod) => {
           const isSelected = selection?.kind === 'module' && selection.id === mod.id;
+          const def = getModuleDef(mod.moduleId);
           const polys = getModuleCutoutPolygons(mod, plate.printTolerance);
           const d = polygonsToSvgPath(polys);
+          const tileW = def.colSpan * plate.cellWidth;
+          const tileH = def.rowSpan * plate.cellHeight;
           return (
             <g
               key={mod.id}
               onMouseDown={(e) => startMoveModule(e, mod)}
               style={{ cursor: activeTab === 'builder' ? 'pointer' : 'default' }}
             >
-              <path
-                d={d}
-                fill="#070a0f"
-                stroke={isSelected ? '#38bdf8' : '#64748b'}
-                strokeWidth={isSelected ? 0.65 : 0.35}
-              />
-              {/* Repère centre du module en mode Builder */}
-              {activeTab === 'builder' && (
+              {!isControlPanelView && (
+                <path
+                  d={d}
+                  fill="#070a0f"
+                  stroke={isSelected ? '#38bdf8' : '#64748b'}
+                  strokeWidth={isSelected ? 0.65 : 0.35}
+                />
+              )}
+
+              {showHardware && (
+                <g transform={`translate(${mod.x} ${mod.y}) rotate(${mod.rotation})`}>
+                  <ModuleHardwareBody
+                    moduleId={mod.moduleId}
+                    idPrefix="hw"
+                    showTileBacking={isControlPanelView && mod.gridLocked}
+                    backlit={showBacklight}
+                    tileWidth={tileW}
+                    tileHeight={tileH}
+                    customShape={mod.customShape}
+                    customWidth={mod.customWidth}
+                    customHeight={mod.customHeight}
+                  />
+                  {isSelected && (
+                    <rect
+                      x={-tileW / 2 + 0.5}
+                      y={-tileH / 2 + 0.5}
+                      width={tileW - 1}
+                      height={tileH - 1}
+                      rx={2.2}
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth={0.75}
+                      pointerEvents="none"
+                    />
+                  )}
+                </g>
+              )}
+
+              {/* Repère centre du module en mode découpes Builder */}
+              {activeTab === 'builder' && !showHardware && (
                 <g pointerEvents="none">
                   <line x1={mod.x - 1.5} y1={mod.y} x2={mod.x + 1.5} y2={mod.y} stroke="#38bdf8" strokeWidth="0.25" opacity="0.6" />
                   <line x1={mod.x} y1={mod.y - 1.5} x2={mod.x} y2={mod.y + 1.5} stroke="#38bdf8" strokeWidth="0.25" opacity="0.6" />
@@ -520,8 +604,28 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           );
         })}
 
-        {/* Éléments graphiques 2D vectorisés */}
-        {renderedGraphics.map(({ el, groups, color }) => {
+        {/* Vis de fixation métalliques aux intersections de la grille Switchology (hors intérieur des modules multi-slots) */}
+        {isControlPanelView && plate.gridEnabled && (
+          <g pointerEvents="none">
+            {Array.from({ length: Math.max(0, plate.cols - 1) }).map((_, ci) =>
+              Array.from({ length: Math.max(0, plate.rows - 1) }).map((__, ri) => {
+                if (isIntersectionInsideModule(project.modules, ci + 1, ri + 1)) return null;
+                const sx = originX + (ci + 1) * plate.cellWidth;
+                const sy = originY + (ri + 1) * plate.cellHeight;
+                return (
+                  <g key={`screw-${ci}-${ri}`} transform={`translate(${sx} ${sy})`}>
+                    <circle cx={0} cy={0} r={1.65} fill="#0b0f16" stroke="#334155" strokeWidth={0.3} />
+                    <circle cx={0} cy={0} r={1.25} fill="url(#hw-chrome)" />
+                    <circle cx={0} cy={0} r={0.55} fill="#1e293b" />
+                  </g>
+                );
+              })
+            )}
+          </g>
+        )}
+
+        {/* Éléments graphiques 2D vectorisés (faceplate) */}
+        {shouldShowGraphics && renderedGraphics.map(({ el, groups, color }) => {
           const isSelected = selection?.kind === 'graphic' && selection.id === el.id;
           return (
             <g
@@ -615,7 +719,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           )}
 
         {/* Poches d'aimants au dos (vue rayons X) */}
-        {(showMagnetsXray || activeTab === 'magnets') &&
+        {shouldShowMagnets &&
           project.magnets.map((mag) => {
             const isSelected = selection?.kind === 'magnet' && selection.id === mag.id;
             const diag = diagMap.get(mag.id);
@@ -716,16 +820,49 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         <div className="hud-divider" />
 
         <button
-          className={`btn btn-sm ${showGuides ? 'btn-primary' : ''}`}
-          onClick={() => setShowGuides((v) => !v)}
-          title="Afficher les guides d'encombrement des boutons/capuchons"
+          className={`btn btn-sm ${showHardware ? 'btn-primary' : ''}`}
+          onClick={() => setShowHardware((v) => !v)}
+          title="Afficher le rendu réaliste des modules hardware Switchology"
         >
-          {showGuides ? <Eye size={13} /> : <EyeOff size={13} />}
-          Guides
+          <Cpu size={13} />
+          Hardware
         </button>
 
+        {showHardware && (
+          <button
+            className={`btn btn-sm ${showBacklight ? 'btn-primary' : ''}`}
+            onClick={() => setShowBacklight((v) => !v)}
+            title="Allumer ou éteindre le rétroéclairage LED vert Switchology"
+          >
+            <Lightbulb size={13} />
+            LED
+          </button>
+        )}
+
+        {activeTab === 'builder' && (
+          <button
+            className={`btn btn-sm ${showFaceplateInBuilder ? 'btn-primary' : ''}`}
+            onClick={() => setShowFaceplateInBuilder((v) => !v)}
+            title="Superposer les graphismes de la faceplate sur le panneau"
+          >
+            <Layers size={13} />
+            Faceplate
+          </button>
+        )}
+
+        {!showHardware && (
+          <button
+            className={`btn btn-sm ${showGuides ? 'btn-primary' : ''}`}
+            onClick={() => setShowGuides((v) => !v)}
+            title="Afficher les guides d'encombrement des boutons/capuchons"
+          >
+            {showGuides ? <Eye size={13} /> : <EyeOff size={13} />}
+            Guides
+          </button>
+        )}
+
         <button
-          className={`btn btn-sm ${showMagnetsXray ? 'btn-primary' : ''}`}
+          className={`btn btn-sm ${shouldShowMagnets ? 'btn-primary' : ''}`}
           onClick={() => setShowMagnetsXray((v) => !v)}
           title="Afficher les poches d'aimants au dos (rayons X)"
         >
