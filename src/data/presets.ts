@@ -232,9 +232,9 @@ export function createFA18Preset(): FaceplateProject {
       { id: 'g-t5', type: 'text', x: c(2, 0).x - 7.5, y: c(2, 0).y - 10, text: 'FLIR', fontSize: 2.8, fontId: 'barlow', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
       { id: 'g-t6', type: 'text', x: c(2, 0).x + 7.5, y: c(2, 0).y - 10, text: 'LTD', fontSize: 2.8, fontId: 'barlow', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
       { id: 'g-t7', type: 'text', x: c(3, 0).x, y: c(3, 0).y + 13, text: 'RDR MODE', fontSize: 2.8, fontId: 'barlow', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'g-rad1', type: 'radial', x: c(3, 0).x, y: c(3, 0).y, radius: 9.5, tickLength: 2.5, strokeWidth: 0.6, startAngle: -120, endAngle: 120, steps: 5, showArc: true, rotation: 0, filamentId: 'fil-white' },
-      { id: 'g-t8', type: 'text', x: c(4, 0).x, y: c(4, 0).y + 13, text: 'HDG / CRS', fontSize: 2.8, fontId: 'barlow', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'g-rad2', type: 'radial', x: c(4, 0).x, y: c(4, 0).y, radius: 9.5, tickLength: 2.0, strokeWidth: 0.55, startAngle: -135, endAngle: 135, steps: 9, showArc: false, rotation: 0, filamentId: 'fil-cyan' },
+      { id: 'g-rad1', type: 'radial', x: c(3, 0).x, y: c(3, 0).y, radius: 11.4, tickLength: 2.2, strokeWidth: 0.6, startAngle: -120, endAngle: 120, steps: 5, showArc: true, rotation: 0, filamentId: 'fil-white' },
+      { id: 'g-t8', type: 'text', x: c(4, 0).x, y: c(4, 0).y + 13.8, text: 'HDG / CRS', fontSize: 2.8, fontId: 'barlow', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
+      { id: 'g-rad2', type: 'radial', x: c(4, 0).x, y: c(4, 0).y, radius: 12.2, tickLength: 1.8, strokeWidth: 0.55, startAngle: -135, endAngle: 135, steps: 9, showArc: false, rotation: 0, filamentId: 'fil-cyan' },
 
       // Rangée 1
       { id: 'g-t9', type: 'text', x: c(0, 1).x, y: c(0, 1).y - 12.5, text: 'JETTISON', fontSize: 3.1, fontId: 'barlow', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-red' },
@@ -292,7 +292,7 @@ export function createStarCitizenPreset(): FaceplateProject {
       { id: 'sc-t3', type: 'text', x: c(2, 0).x, y: c(2, 0).y + 12, text: 'SHIELDS', fontSize: 2.8, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
       { id: 'sc-t4', type: 'text', x: c(3, 0).x, y: c(3, 0).y + 13, text: 'QT / NAV', fontSize: 2.8, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-amber' },
       { id: 'sc-t5', type: 'text', x: c(3, 1).x, y: c(3, 1).y + 13, text: 'SPD LIMIT', fontSize: 2.7, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-white' },
-      { id: 'sc-rad1', type: 'radial', x: c(3, 1).x, y: c(3, 1).y, radius: 9.5, tickLength: 2.2, strokeWidth: 0.6, startAngle: -135, endAngle: 135, steps: 9, showArc: true, rotation: 0, filamentId: 'fil-cyan' },
+      { id: 'sc-rad1', type: 'radial', x: c(3, 1).x, y: c(3, 1).y, radius: 11.0, tickLength: 2.0, strokeWidth: 0.6, startAngle: -135, endAngle: 135, steps: 9, showArc: true, rotation: 0, filamentId: 'fil-cyan' },
       { id: 'sc-ico1', type: 'icon', x: 97, y: 12, iconId: 'power', size: 6, rotation: 0, filamentId: 'fil-cyan' },
       { id: 'sc-t12', type: 'text', x: c(4, 0, 1, 3).x, y: 7, text: 'MINING', fontSize: 2.9, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-amber' },
       { id: 'sc-t13', type: 'text', x: c(3, 2).x, y: c(3, 2).y - 13, text: 'TURRET', fontSize: 2.7, fontId: 'chakra', letterSpacing: 0.2, align: 'center', rotation: 0, filamentId: 'fil-cyan' },

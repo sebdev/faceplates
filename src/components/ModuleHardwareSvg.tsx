@@ -437,8 +437,8 @@ export const ModuleHardwareBody: React.FC<ModuleHardwareBodyProps> = ({
 
       {moduleId === 'push-button-dual' && (
         <g>
-          <RedPushButton cx={0} cy={-7.8} idPrefix={idPrefix} />
-          <RedPushButton cx={0} cy={7.8} idPrefix={idPrefix} />
+          <RedPushButton cx={0} cy={-8.2} idPrefix={idPrefix} />
+          <RedPushButton cx={0} cy={8.2} idPrefix={idPrefix} />
         </g>
       )}
 

@@ -262,6 +262,11 @@ export function useProjectStore() {
     [commit]
   );
 
+  const clearModules = useCallback(() => {
+    commit((p) => ({ ...p, modules: [] }));
+    setSelection((s) => (s?.kind === 'module' ? null : s));
+  }, [commit]);
+
   const addGraphic = useCallback(
     (el: Omit<GraphicElement, 'id'>) => {
       const newId = uid('gfx');
@@ -500,6 +505,7 @@ export function useProjectStore() {
     addFreeModule,
     updateModule,
     removeModule,
+    clearModules,
     addGraphic,
     updateGraphic,
     removeGraphic,

@@ -97,8 +97,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         type: 'radial',
         x: cx,
         y: cy,
-        radius: 9.5,
-        tickLength: 2.4,
+        radius: 11.2,
+        tickLength: 2.2,
         strokeWidth: 0.6,
         startAngle: -135,
         endAngle: 135,
@@ -282,8 +282,28 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
         <div className="panel-section" style={{ flex: 1 }}>
           <h3 className="panel-title">
-            Catalogue de Modules
-            <span className="badge">{project.modules.length} posés</span>
+            <span>Catalogue de Modules</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="badge">{project.modules.length} posés</span>
+              <button
+                className="btn btn-danger btn-sm"
+                style={{ padding: '2px 7px', fontSize: 11 }}
+                disabled={project.modules.length === 0}
+                title="Retirer tous les modules posés sur la plaque (annulable avec Ctrl+Z)"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Retirer les ${project.modules.length} module(s) de la plaque ?`
+                    )
+                  ) {
+                    store.clearModules();
+                  }
+                }}
+              >
+                <Trash2 size={11} />
+                Vider
+              </button>
+            </div>
           </h3>
 
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 10 }}>
