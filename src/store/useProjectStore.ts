@@ -181,6 +181,101 @@ export function useProjectStore() {
     [updatePlate]
   );
 
+  /**
+   * Fait pivoter toute la plaque de 90° sens horaire (Paysage <-> Portrait),
+   * en transformant proprement la grille, tous les modules (y compris multi-slots),
+   * les aimants et les éléments graphiques.
+   */
+  const rotatePlate90 = useCallback(() => {
+    commit((p) => {
+      const oldW = p.plate.width;
+      const oldH = p.plate.height;
+      const newPlate: PlateConfig = {
+        ...p.plate,
+        width: oldH,
+        height: oldW,
+        cols: p.plate.rows,
+        rows: p.plate.cols,
+        cellWidth: p.plate.cellHeight,
+        cellHeight: p.plate.cellWidth,
+      };
+
+      const modules: PlacedModule[] = p.modules.map((m) => {
+        const nextRot = ((m.rotation + 90) % 360) as 0 | 90 | 180 | 270;
+        if (m.gridLocked) {
+          const oldSpan = getModuleSpan(m.moduleId, m.rotation);
+          const newCol = Math.max(0, p.plate.rows - (m.row + oldSpan.rowSpan));
+          const newRow = Math.max(0, m.col);
+          const newSpan = getModuleSpan(m.moduleId, nextRot);
+          const center = getGridCellCenter(
+            newPlate,
+            newCol,
+            newRow,
+            newSpan.colSpan,
+            newSpan.rowSpan
+          );
+          return {
+            ...m,
+            col: newCol,
+            row: newRow,
+            rotation: nextRot,
+            ...center,
+          };
+        }
+        return {
+          ...m,
+          x: Number((oldH - m.y).toFixed(2)),
+          y: Number(m.x.toFixed(2)),
+          rotation: nextRot,
+        };
+      });
+
+      const magnets: MagnetPocket[] = p.magnets.map((mag) => ({
+        ...mag,
+        x: Number((oldH - mag.y).toFixed(2)),
+        y: Number(mag.x.toFixed(2)),
+        width: mag.shape === 'rect' ? mag.height : mag.width,
+        height: mag.shape === 'rect' ? mag.width : mag.height,
+      }));
+
+      const graphics: GraphicElement[] = p.graphics.map((g) => {
+        if (g.type === 'box' && g.rotation === 0) {
+          return {
+            ...g,
+            x: Number((oldH - (g.y + g.height)).toFixed(2)),
+            y: Number(g.x.toFixed(2)),
+            width: g.height,
+            height: g.width,
+          };
+        }
+        if (g.type === 'line' || g.type === 'arrow') {
+          return {
+            ...g,
+            x: Number((oldH - g.y).toFixed(2)),
+            y: Number(g.x.toFixed(2)),
+            x2: Number((-g.y2).toFixed(2)),
+            y2: Number(g.x2.toFixed(2)),
+          };
+        }
+        const nextDeg = ((g.rotation + 90 + 180) % 360) - 180;
+        return {
+          ...g,
+          x: Number((oldH - g.y).toFixed(2)),
+          y: Number(g.x.toFixed(2)),
+          rotation: nextDeg,
+        } as GraphicElement;
+      });
+
+      return {
+        ...p,
+        plate: newPlate,
+        modules,
+        magnets,
+        graphics,
+      };
+    });
+  }, [commit]);
+
   const placeModuleInCell = useCallback(
     (col: number, row: number, moduleId: string) => {
       const newId = uid('mod');
@@ -813,6 +908,7 @@ export function useProjectStore() {
     loadProject,
     updatePlate,
     applyPlatePreset,
+    rotatePlate90,
     placeModuleInCell,
     addFreeModule,
     updateModule,

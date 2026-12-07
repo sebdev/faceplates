@@ -5,6 +5,7 @@ import {
   Grid,
   Minus,
   Plus,
+  RotateCw,
   Shield,
   Square,
   Trash2,
@@ -129,7 +130,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     return (
       <aside className="sidebar-left">
         <div className="panel-section">
-          <h3 className="panel-title">Boîtier & Dimensions (mm)</h3>
+          <h3 className="panel-title">
+            <span>Boîtier & Dimensions (mm)</span>
+            <span className="badge">
+              {plate.height > plate.width ? 'Portrait' : 'Paysage'}
+            </span>
+          </h3>
           <div className="field">
             <label>Préréglage de boîtier</label>
             <select
@@ -144,6 +150,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               ))}
             </select>
           </div>
+
+          <button
+            className="btn btn-full"
+            style={{ marginBottom: 10 }}
+            onClick={store.rotatePlate90}
+            title="Basculer la plaque à 90° entre orientation Paysage et Portrait (grille, modules et aimants inclus)"
+          >
+            <RotateCw size={13} />
+            Pivoter la plaque à 90° ({plate.width}×{plate.height} → {plate.height}×{plate.width})
+          </button>
 
           <div className="field-grid">
             <div className="field">
