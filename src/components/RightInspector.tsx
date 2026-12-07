@@ -1,8 +1,17 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalSpaceAround,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalSpaceAround,
   CheckCircle2,
   Copy,
+  Crosshair,
   Plus,
   RotateCw,
   Trash2,
@@ -12,31 +21,265 @@ import { getModuleDef, MODULE_CATALOG } from '../data/modules';
 import { ProjectStore } from '../store/useProjectStore';
 import { FontId, GraphicElement } from '../types/project';
 import { FONT_LIST } from '../utils/fontEngine';
-import { getModuleSpan, MagnetDiagnostic } from '../utils/geometry2d';
+import { getGraphicBounds, getModuleSpan, MagnetDiagnostic } from '../utils/geometry2d';
 
 interface RightInspectorProps {
   store: ProjectStore;
   magnetDiagnostics: MagnetDiagnostic[];
+  referenceModuleId?: string | null;
+  pickingModuleTarget?: boolean;
+  onChangeReferenceModule?: (id: string | null) => void;
+  onTogglePickModuleTarget?: () => void;
 }
 
 export const RightInspector: React.FC<RightInspectorProps> = ({
   store,
   magnetDiagnostics,
+  referenceModuleId = null,
+  pickingModuleTarget = false,
+  onChangeReferenceModule,
+  onTogglePickModuleTarget,
 }) => {
-  const { project, selection } = store;
+  const { project, selection, selectedGraphicIds } = store;
+  const [moduleAlignGap, setModuleAlignGap] = useState(2.2);
 
   const selectedModule =
     selection?.kind === 'module'
       ? project.modules.find((m) => m.id === selection.id)
       : null;
+  const isMultiGraphics = selectedGraphicIds.length > 1;
   const selectedGraphic =
-    selection?.kind === 'graphic'
+    !isMultiGraphics && selection?.kind === 'graphic'
       ? project.graphics.find((g) => g.id === selection.id)
       : null;
   const selectedMagnet =
     selection?.kind === 'magnet'
       ? project.magnets.find((m) => m.id === selection.id)
       : null;
+
+  // Module de référence effectif : celui choisi par l'utilisateur, sinon automatiquement le plus proche de la sélection graphique
+  const effectiveRefModuleId = useMemo(() => {
+    if (project.modules.length === 0) return '';
+    if (referenceModuleId && project.modules.some((m) => m.id === referenceModuleId)) {
+      return referenceModuleId;
+    }
+    const selGraphics = project.graphics.filter((g) => selectedGraphicIds.includes(g.id));
+    if (selGraphics.length === 0) return project.modules[0].id;
+    const bs = selGraphics.map((g) => getGraphicBounds(g));
+    const cx = (Math.min(...bs.map((b) => b.minX)) + Math.max(...bs.map((b) => b.maxX))) / 2;
+    const cy = (Math.min(...bs.map((b) => b.minY)) + Math.max(...bs.map((b) => b.maxY))) / 2;
+    let nearest = project.modules[0];
+    let bestDist = Infinity;
+    for (const m of project.modules) {
+      const d = Math.hypot(m.x - cx, m.y - cy);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = m;
+      }
+    }
+    return nearest.id;
+  }, [project.modules, project.graphics, referenceModuleId, selectedGraphicIds]);
+
+  const renderAlignToModulePanel = (targetGraphicIds: string[]) => (
+    <div
+      style={{
+        padding: 8,
+        borderRadius: 6,
+        background: 'var(--bg-input)',
+        border: '1px solid var(--border)',
+        marginBottom: 10,
+      }}
+    >
+      <div
+        style={{
+          fontSize: 10.5,
+          color: 'var(--text-muted)',
+          marginBottom: 6,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 4,
+        }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <Crosshair size={11} color="#f59e0b" /> Aligner par rapport à un module
+        </span>
+      </div>
+
+      {project.modules.length === 0 ? (
+        <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+          Aucun module posé sur la plaque.
+        </div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', gap: 4, marginBottom: 7 }}>
+            <select
+              className="select"
+              style={{ flex: 1, padding: '4px 6px', fontSize: 11.5 }}
+              value={effectiveRefModuleId}
+              onChange={(e) => onChangeReferenceModule?.(e.target.value)}
+            >
+              {project.modules.map((m) => {
+                const def = getModuleDef(m.moduleId);
+                const posLabel = m.gridLocked
+                  ? `C${m.col + 1}·L${m.row + 1}`
+                  : `(${m.x.toFixed(0)},${m.y.toFixed(0)})`;
+                return (
+                  <option key={m.id} value={m.id}>
+                    {posLabel} — {def.shortName}
+                  </option>
+                );
+              })}
+            </select>
+            <button
+              className={`btn btn-sm ${pickingModuleTarget ? 'btn-amber' : ''}`}
+              style={{ padding: '4px 8px', flexShrink: 0 }}
+              title="Cliquer directement sur un module de la plaque pour le sélectionner comme référence"
+              onClick={() => onTogglePickModuleTarget?.()}
+            >
+              <Crosshair size={12} />
+              {pickingModuleTarget ? 'Cliquez...' : 'Cibler'}
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, marginBottom: 6 }}>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'centerX', moduleAlignGap)
+              }
+            >
+              Centrer X
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'centerY', moduleAlignGap)
+              }
+            >
+              Centrer Y
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'centerXY', moduleAlignGap)
+              }
+            >
+              Centre X+Y
+            </button>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: 10.5,
+              color: 'var(--text-muted)',
+              marginBottom: 4,
+            }}
+          >
+            <span>Placer autour de la découpe</span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              Marge
+              <input
+                type="number"
+                step="0.5"
+                min="0.5"
+                max="12"
+                className="input"
+                style={{ width: 52, padding: '2px 4px', fontSize: 11 }}
+                value={moduleAlignGap}
+                onChange={(e) => setModuleAlignGap(Math.max(0, Number(e.target.value)))}
+              />
+              mm
+            </label>
+          </div>
+
+          <div className="field-grid" style={{ gap: 4, marginBottom: 6 }}>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'above', moduleAlignGap)
+              }
+            >
+              Au-dessus
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'below', moduleAlignGap)
+              }
+            >
+              En dessous
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'toLeft', moduleAlignGap)
+              }
+            >
+              À gauche
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'toRight', moduleAlignGap)
+              }
+            >
+              À droite
+            </button>
+          </div>
+
+          <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginBottom: 4 }}>
+            Bords de l’emplacement du module
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+            <button
+              className="btn btn-icon btn-sm"
+              style={{ width: '100%' }}
+              title="Bord gauche de l'emplacement du module"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'left', moduleAlignGap)
+              }
+            >
+              <AlignStartVertical size={13} />
+            </button>
+            <button
+              className="btn btn-icon btn-sm"
+              style={{ width: '100%' }}
+              title="Bord droit de l'emplacement du module"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'right', moduleAlignGap)
+              }
+            >
+              <AlignEndVertical size={13} />
+            </button>
+            <button
+              className="btn btn-icon btn-sm"
+              style={{ width: '100%' }}
+              title="Bord haut de l'emplacement du module"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'top', moduleAlignGap)
+              }
+            >
+              <AlignStartHorizontal size={13} />
+            </button>
+            <button
+              className="btn btn-icon btn-sm"
+              style={{ width: '100%' }}
+              title="Bord bas de l'emplacement du module"
+              onClick={() =>
+                store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'bottom', moduleAlignGap)
+              }
+            >
+              <AlignEndHorizontal size={13} />
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
 
   const errorDiags = magnetDiagnostics.filter((d) => d.severity === 'error');
   const warnDiags = magnetDiagnostics.filter((d) => d.severity === 'warning');
@@ -297,6 +540,137 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         </div>
       )}
 
+      {isMultiGraphics && (
+        <div className="panel-section">
+          <h3 className="panel-title">
+            <span>Alignement ({selectedGraphicIds.length} éléments)</span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button
+                className="btn btn-icon btn-sm"
+                onClick={store.duplicateSelected}
+                title="Dupliquer le groupe (Ctrl+D)"
+              >
+                <Copy size={12} />
+              </button>
+              <button
+                className="btn btn-danger btn-icon btn-sm"
+                onClick={store.deleteSelected}
+                title="Supprimer le groupe (Suppr)"
+              >
+                <Trash2 size={12} />
+              </button>
+            </div>
+          </h3>
+
+          <div className="field">
+            <label>Aligner entre eux</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4 }}>
+              <button
+                className="btn btn-icon btn-sm"
+                style={{ width: '100%' }}
+                title="Aligner à gauche"
+                onClick={() => store.alignGraphics(selectedGraphicIds, 'left', 'selection')}
+              >
+                <AlignStartVertical size={14} />
+              </button>
+              <button
+                className="btn btn-icon btn-sm"
+                style={{ width: '100%' }}
+                title="Centrer horizontalement"
+                onClick={() => store.alignGraphics(selectedGraphicIds, 'centerX', 'selection')}
+              >
+                <AlignCenterVertical size={14} />
+              </button>
+              <button
+                className="btn btn-icon btn-sm"
+                style={{ width: '100%' }}
+                title="Aligner à droite"
+                onClick={() => store.alignGraphics(selectedGraphicIds, 'right', 'selection')}
+              >
+                <AlignEndVertical size={14} />
+              </button>
+              <button
+                className="btn btn-icon btn-sm"
+                style={{ width: '100%' }}
+                title="Aligner en haut"
+                onClick={() => store.alignGraphics(selectedGraphicIds, 'top', 'selection')}
+              >
+                <AlignStartHorizontal size={14} />
+              </button>
+              <button
+                className="btn btn-icon btn-sm"
+                style={{ width: '100%' }}
+                title="Centrer verticalement"
+                onClick={() => store.alignGraphics(selectedGraphicIds, 'centerY', 'selection')}
+              >
+                <AlignCenterHorizontal size={14} />
+              </button>
+              <button
+                className="btn btn-icon btn-sm"
+                style={{ width: '100%' }}
+                title="Aligner en bas"
+                onClick={() => store.alignGraphics(selectedGraphicIds, 'bottom', 'selection')}
+              >
+                <AlignEndHorizontal size={14} />
+              </button>
+            </div>
+          </div>
+
+          <div className="field" style={{ marginTop: 8 }}>
+            <label>
+              Distribuer uniformément
+              {selectedGraphicIds.length < 3 && <span className="badge">3+ requis</span>}
+            </label>
+            <div className="field-grid">
+              <button
+                className="btn btn-sm"
+                disabled={selectedGraphicIds.length < 3}
+                onClick={() => store.distributeGraphics(selectedGraphicIds, 'horizontal')}
+              >
+                <AlignHorizontalSpaceAround size={13} /> Horizontal
+              </button>
+              <button
+                className="btn btn-sm"
+                disabled={selectedGraphicIds.length < 3}
+                onClick={() => store.distributeGraphics(selectedGraphicIds, 'vertical')}
+              >
+                <AlignVerticalSpaceAround size={13} /> Vertical
+              </button>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            {renderAlignToModulePanel(selectedGraphicIds)}
+          </div>
+
+          <div className="field" style={{ marginTop: 8 }}>
+            <label>Couleur / Filament du groupe</label>
+            <select
+              className="select"
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value) {
+                  store.updateGraphicsBatch(selectedGraphicIds, { filamentId: e.target.value });
+                }
+              }}
+            >
+              <option value="" disabled>
+                Appliquer un filament à tous...
+              </option>
+              {project.filaments.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            Astuce : utilisez les flèches du clavier pour déplacer finement (±0.5 mm, Alt = ±0.1 mm, Shift = ±2 mm).
+          </p>
+        </div>
+      )}
+
       {selectedGraphic && (
         <div className="panel-section">
           <h3 className="panel-title">
@@ -318,6 +692,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               </button>
             </div>
           </h3>
+
+          {/* Alignement rapide par rapport à un module sélectionné */}
+          {renderAlignToModulePanel([selectedGraphic.id])}
 
           {/* Couleur / Filament */}
           <div className="field">
@@ -875,7 +1252,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         </div>
       )}
 
-      {!selectedModule && !selectedGraphic && !selectedMagnet && (
+      {!selectedModule && !selectedGraphic && !isMultiGraphics && !selectedMagnet && (
         <div className="panel-section">
           <h3 className="panel-title">Inspecteur</h3>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>

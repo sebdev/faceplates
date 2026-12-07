@@ -495,6 +495,112 @@ export function graphicToPolygons2D(el: GraphicElement): Pt2[][] {
   return graphicToPolyGroups2D(el).flatMap((g) => g.polys);
 }
 
+export interface Bounds2D {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  cx: number;
+  cy: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Calcule la boîte englobante exacte (en mm) d'un élément graphique à partir de ses polygones 2D.
+ */
+export function getGraphicBounds(el: GraphicElement): Bounds2D {
+  const polys = graphicToPolygons2D(el);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (const poly of polys) {
+    for (const [x, y] of poly) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+
+  if (!Number.isFinite(minX)) {
+    // Fallback si texte vide ou police non encore chargée
+    if (el.type === 'box') {
+      minX = el.x;
+      maxX = el.x + el.width;
+      minY = el.y;
+      maxY = el.y + el.height;
+    } else if (el.type === 'line' || el.type === 'arrow') {
+      minX = Math.min(el.x, el.x + el.x2);
+      maxX = Math.max(el.x, el.x + el.x2);
+      minY = Math.min(el.y, el.y + el.y2);
+      maxY = Math.max(el.y, el.y + el.y2);
+    } else {
+      minX = el.x - 2;
+      maxX = el.x + 2;
+      minY = el.y - 2;
+      maxY = el.y + 2;
+    }
+  }
+
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    cx: (minX + maxX) / 2,
+    cy: (minY + maxY) / 2,
+    width: Math.max(0.01, maxX - minX),
+    height: Math.max(0.01, maxY - minY),
+  };
+}
+
+/**
+ * Calcule la boîte englobante des découpes d'un module placé (fallback sur un carré 12×12 si module vide).
+ */
+export function getModuleCutoutBounds(mod: PlacedModule, tolerance = 0): Bounds2D {
+  const polys = getModuleCutoutPolygons(mod, tolerance);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (const poly of polys) {
+    for (const [x, y] of poly) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+
+  if (!Number.isFinite(minX)) {
+    return {
+      minX: mod.x - 6,
+      maxX: mod.x + 6,
+      minY: mod.y - 6,
+      maxY: mod.y + 6,
+      cx: mod.x,
+      cy: mod.y,
+      width: 12,
+      height: 12,
+    };
+  }
+
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    cx: (minX + maxX) / 2,
+    cy: (minY + maxY) / 2,
+    width: Math.max(0.01, maxX - minX),
+    height: Math.max(0.01, maxY - minY),
+  };
+}
+
 export function polygonsToSvgPath(polys: Pt2[][]): string {
   return polys
     .filter((p) => p.length >= 3)

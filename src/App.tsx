@@ -16,6 +16,12 @@ export const App: React.FC = () => {
   const [activeModuleTool, setActiveModuleTool] = useState<string | null>('large-toggle');
   const [exportOpen, setExportOpen] = useState(false);
   const [fontsLoaded, setFontsLoaded] = useState(false);
+  const [referenceModuleId, setReferenceModuleId] = useState<string | null>(null);
+  const [pickingModuleTarget, setPickingModuleTarget] = useState(false);
+
+  useEffect(() => {
+    setPickingModuleTarget(false);
+  }, [activeTab]);
 
   // Préchargement des polices TTF locales pour le rendu vectoriel exact 2D / 3D / DXF
   useEffect(() => {
@@ -48,6 +54,22 @@ export const App: React.FC = () => {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         store.duplicateSelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && activeTab === 'designer') {
+        e.preventDefault();
+        store.setGraphicSelection(store.project.graphics.map((g) => g.id));
+      } else if (
+        activeTab === 'designer' &&
+        store.selectedGraphicIds.length > 0 &&
+        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)
+      ) {
+        e.preventDefault();
+        const step = e.altKey ? 0.1 : e.shiftKey ? 2.0 : 0.5;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        store.moveGraphicsBy(store.selectedGraphicIds, dx, dy);
+      } else if (e.key === 'Escape' && pickingModuleTarget) {
+        e.preventDefault();
+        setPickingModuleTarget(false);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (store.selection) {
           e.preventDefault();
@@ -57,7 +79,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [store]);
+  }, [store, activeTab, pickingModuleTarget]);
 
   const magnetDiagnostics = useMemo(
     () => analyzeMagnets(store.project),
@@ -96,10 +118,23 @@ export const App: React.FC = () => {
             activeModuleTool={activeModuleTool}
             magnetDiagnostics={magnetDiagnostics}
             fontsLoaded={fontsLoaded}
+            referenceModuleId={referenceModuleId}
+            pickingModuleTarget={pickingModuleTarget}
+            onPickReferenceModule={(modId) => {
+              setReferenceModuleId(modId);
+              setPickingModuleTarget(false);
+            }}
           />
         )}
 
-        <RightInspector store={store} magnetDiagnostics={magnetDiagnostics} />
+        <RightInspector
+          store={store}
+          magnetDiagnostics={magnetDiagnostics}
+          referenceModuleId={referenceModuleId}
+          pickingModuleTarget={pickingModuleTarget}
+          onChangeReferenceModule={setReferenceModuleId}
+          onTogglePickModuleTarget={() => setPickingModuleTarget((v) => !v)}
+        />
       </main>
 
       {exportOpen && (

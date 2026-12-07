@@ -12,7 +12,9 @@ import {
 } from '../types/project';
 import {
   generateAutoMagnets,
+  getGraphicBounds,
   getGridCellCenter,
+  getModuleCutoutBounds,
   getModuleSpan,
   modulesOverlapOnGrid,
 } from '../utils/geometry2d';
@@ -56,7 +58,40 @@ export function useProjectStore() {
   const [project, setProject] = useState<FaceplateProject>(loadInitialProject);
   const [past, setPast] = useState<FaceplateProject[]>([]);
   const [future, setFuture] = useState<FaceplateProject[]>([]);
-  const [selection, setSelection] = useState<SelectionItem>(null);
+  const [selection, setSelectionState] = useState<SelectionItem>(null);
+  const [selectedGraphicIds, setSelectedGraphicIds] = useState<string[]>([]);
+
+  const setSelection = useCallback((item: SelectionItem) => {
+    setSelectionState(item);
+    if (item?.kind === 'graphic') {
+      setSelectedGraphicIds([item.id]);
+    } else {
+      setSelectedGraphicIds([]);
+    }
+  }, []);
+
+  const setGraphicSelection = useCallback((ids: string[]) => {
+    const unique = Array.from(new Set(ids));
+    setSelectedGraphicIds(unique);
+    if (unique.length > 0) {
+      setSelectionState({ kind: 'graphic', id: unique[unique.length - 1] });
+    } else {
+      setSelectionState((s) => (s?.kind === 'graphic' ? null : s));
+    }
+  }, []);
+
+  const toggleGraphicSelection = useCallback((id: string) => {
+    setSelectedGraphicIds((prev) => {
+      const exists = prev.includes(id);
+      const next = exists ? prev.filter((x) => x !== id) : [...prev, id];
+      if (next.length > 0) {
+        setSelectionState({ kind: 'graphic', id: next[next.length - 1] });
+      } else {
+        setSelectionState((s) => (s?.kind === 'graphic' ? null : s));
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -264,14 +299,14 @@ export function useProjectStore() {
   const removeModule = useCallback(
     (id: string) => {
       commit((p) => ({ ...p, modules: p.modules.filter((m) => m.id !== id) }));
-      setSelection((s) => (s?.kind === 'module' && s.id === id ? null : s));
+      setSelectionState((s) => (s?.kind === 'module' && s.id === id ? null : s));
     },
     [commit]
   );
 
   const clearModules = useCallback(() => {
     commit((p) => ({ ...p, modules: [] }));
-    setSelection((s) => (s?.kind === 'module' ? null : s));
+    setSelectionState((s) => (s?.kind === 'module' ? null : s));
   }, [commit]);
 
   const addGraphic = useCallback(
@@ -305,7 +340,247 @@ export function useProjectStore() {
   const removeGraphic = useCallback(
     (id: string) => {
       commit((p) => ({ ...p, graphics: p.graphics.filter((g) => g.id !== id) }));
-      setSelection((s) => (s?.kind === 'graphic' && s.id === id ? null : s));
+      setSelectedGraphicIds((prev) => prev.filter((x) => x !== id));
+      setSelectionState((s) => (s?.kind === 'graphic' && s.id === id ? null : s));
+    },
+    [commit]
+  );
+
+  const moveGraphicsBy = useCallback(
+    (ids: string[], dx: number, dy: number, recordHistory = true) => {
+      if (ids.length === 0 || (dx === 0 && dy === 0)) return;
+      const idSet = new Set(ids);
+      commit(
+        (p) => ({
+          ...p,
+          graphics: p.graphics.map((g) =>
+            idSet.has(g.id) && !g.locked
+              ? ({
+                  ...g,
+                  x: Number((g.x + dx).toFixed(2)),
+                  y: Number((g.y + dy).toFixed(2)),
+                } as GraphicElement)
+              : g
+          ),
+        }),
+        recordHistory
+      );
+    },
+    [commit]
+  );
+
+  const updateGraphicsBatch = useCallback(
+    (ids: string[], patch: Partial<GraphicElement>, recordHistory = true) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      commit(
+        (p) => ({
+          ...p,
+          graphics: p.graphics.map((g) =>
+            idSet.has(g.id) ? ({ ...g, ...patch } as GraphicElement) : g
+          ),
+        }),
+        recordHistory
+      );
+    },
+    [commit]
+  );
+
+  const alignGraphics = useCallback(
+    (
+      ids: string[],
+      mode: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom',
+      reference: 'selection' | 'plate' = 'selection'
+    ) => {
+      if (ids.length === 0) return;
+      commit((p) => {
+        const targets = p.graphics.filter((g) => ids.includes(g.id) && !g.locked);
+        if (targets.length === 0) return p;
+
+        const boundsList = targets.map((g) => ({ g, b: getGraphicBounds(g) }));
+        const usePlate = reference === 'plate' || targets.length === 1;
+        const margin = 4;
+
+        let refVal = 0;
+        if (usePlate) {
+          if (mode === 'left') refVal = margin;
+          else if (mode === 'centerX') refVal = p.plate.width / 2;
+          else if (mode === 'right') refVal = p.plate.width - margin;
+          else if (mode === 'top') refVal = margin;
+          else if (mode === 'centerY') refVal = p.plate.height / 2;
+          else if (mode === 'bottom') refVal = p.plate.height - margin;
+        } else {
+          const allMinX = Math.min(...boundsList.map((x) => x.b.minX));
+          const allMaxX = Math.max(...boundsList.map((x) => x.b.maxX));
+          const allMinY = Math.min(...boundsList.map((x) => x.b.minY));
+          const allMaxY = Math.max(...boundsList.map((x) => x.b.maxY));
+          if (mode === 'left') refVal = allMinX;
+          else if (mode === 'centerX') refVal = (allMinX + allMaxX) / 2;
+          else if (mode === 'right') refVal = allMaxX;
+          else if (mode === 'top') refVal = allMinY;
+          else if (mode === 'centerY') refVal = (allMinY + allMaxY) / 2;
+          else if (mode === 'bottom') refVal = allMaxY;
+        }
+
+        const deltaMap = new Map<string, { dx: number; dy: number }>();
+        for (const { g, b } of boundsList) {
+          let dx = 0;
+          let dy = 0;
+          if (mode === 'left') dx = refVal - b.minX;
+          else if (mode === 'centerX') dx = refVal - b.cx;
+          else if (mode === 'right') dx = refVal - b.maxX;
+          else if (mode === 'top') dy = refVal - b.minY;
+          else if (mode === 'centerY') dy = refVal - b.cy;
+          else if (mode === 'bottom') dy = refVal - b.maxY;
+          deltaMap.set(g.id, { dx, dy });
+        }
+
+        return {
+          ...p,
+          graphics: p.graphics.map((g) => {
+            const d = deltaMap.get(g.id);
+            if (!d) return g;
+            return {
+              ...g,
+              x: Number((g.x + d.dx).toFixed(2)),
+              y: Number((g.y + d.dy).toFixed(2)),
+            } as GraphicElement;
+          }),
+        };
+      });
+    },
+    [commit]
+  );
+
+  const distributeGraphics = useCallback(
+    (ids: string[], axis: 'horizontal' | 'vertical') => {
+      if (ids.length < 3) return;
+      commit((p) => {
+        const targets = p.graphics.filter((g) => ids.includes(g.id) && !g.locked);
+        if (targets.length < 3) return p;
+
+        const items = targets
+          .map((g) => ({ g, b: getGraphicBounds(g) }))
+          .sort((a, b) => (axis === 'horizontal' ? a.b.cx - b.b.cx : a.b.cy - b.b.cy));
+
+        const first = items[0];
+        const last = items[items.length - 1];
+        const deltaMap = new Map<string, { dx: number; dy: number }>();
+
+        if (axis === 'horizontal') {
+          const step = (last.b.cx - first.b.cx) / (items.length - 1);
+          items.forEach((item, idx) => {
+            const targetCx = first.b.cx + step * idx;
+            deltaMap.set(item.g.id, { dx: targetCx - item.b.cx, dy: 0 });
+          });
+        } else {
+          const step = (last.b.cy - first.b.cy) / (items.length - 1);
+          items.forEach((item, idx) => {
+            const targetCy = first.b.cy + step * idx;
+            deltaMap.set(item.g.id, { dx: 0, dy: targetCy - item.b.cy });
+          });
+        }
+
+        return {
+          ...p,
+          graphics: p.graphics.map((g) => {
+            const d = deltaMap.get(g.id);
+            if (!d) return g;
+            return {
+              ...g,
+              x: Number((g.x + d.dx).toFixed(2)),
+              y: Number((g.y + d.dy).toFixed(2)),
+            } as GraphicElement;
+          }),
+        };
+      });
+    },
+    [commit]
+  );
+
+  const alignGraphicsToModule = useCallback(
+    (
+      ids: string[],
+      moduleId: string,
+      mode:
+        | 'centerX'
+        | 'centerY'
+        | 'centerXY'
+        | 'left'
+        | 'right'
+        | 'top'
+        | 'bottom'
+        | 'above'
+        | 'below'
+        | 'toLeft'
+        | 'toRight',
+      gapMm = 2.2
+    ) => {
+      if (ids.length === 0) return;
+      commit((p) => {
+        const mod = p.modules.find((m) => m.id === moduleId);
+        if (!mod) return p;
+
+        const targets = p.graphics.filter((g) => ids.includes(g.id) && !g.locked);
+        if (targets.length === 0) return p;
+
+        const span = getModuleSpan(mod.moduleId, mod.rotation);
+        const tileHalfW = (span.colSpan * p.plate.cellWidth) / 2;
+        const tileHalfH = (span.rowSpan * p.plate.cellHeight) / 2;
+        const cutB = getModuleCutoutBounds(mod, p.plate.printTolerance);
+
+        const deltaMap = new Map<string, { dx: number; dy: number }>();
+
+        for (const g of targets) {
+          const b = getGraphicBounds(g);
+          let dx = 0;
+          let dy = 0;
+
+          if (mode === 'centerX') {
+            dx = mod.x - b.cx;
+          } else if (mode === 'centerY') {
+            dy = mod.y - b.cy;
+          } else if (mode === 'centerXY') {
+            dx = mod.x - b.cx;
+            dy = mod.y - b.cy;
+          } else if (mode === 'left') {
+            dx = mod.x - tileHalfW + 1.5 - b.minX;
+          } else if (mode === 'right') {
+            dx = mod.x + tileHalfW - 1.5 - b.maxX;
+          } else if (mode === 'top') {
+            dy = mod.y - tileHalfH + 1.5 - b.minY;
+          } else if (mode === 'bottom') {
+            dy = mod.y + tileHalfH - 1.5 - b.maxY;
+          } else if (mode === 'above') {
+            dx = mod.x - b.cx;
+            dy = cutB.minY - gapMm - b.maxY;
+          } else if (mode === 'below') {
+            dx = mod.x - b.cx;
+            dy = cutB.maxY + gapMm - b.minY;
+          } else if (mode === 'toLeft') {
+            dx = cutB.minX - gapMm - b.maxX;
+            dy = mod.y - b.cy;
+          } else if (mode === 'toRight') {
+            dx = cutB.maxX + gapMm - b.minX;
+            dy = mod.y - b.cy;
+          }
+
+          deltaMap.set(g.id, { dx, dy });
+        }
+
+        return {
+          ...p,
+          graphics: p.graphics.map((item) => {
+            const d = deltaMap.get(item.id);
+            if (!d) return item;
+            return {
+              ...item,
+              x: Number((item.x + d.dx).toFixed(2)),
+              y: Number((item.y + d.dy).toFixed(2)),
+            } as GraphicElement;
+          }),
+        };
+      });
     },
     [commit]
   );
@@ -376,7 +651,7 @@ export function useProjectStore() {
   const removeMagnet = useCallback(
     (id: string) => {
       commit((p) => ({ ...p, magnets: p.magnets.filter((m) => m.id !== id) }));
-      setSelection((s) => (s?.kind === 'magnet' && s.id === id ? null : s));
+      setSelectionState((s) => (s?.kind === 'magnet' && s.id === id ? null : s));
     },
     [commit]
   );
@@ -408,12 +683,12 @@ export function useProjectStore() {
       ...p,
       magnets: generateAutoMagnets(p),
     }));
-    setSelection((s) => (s?.kind === 'magnet' ? null : s));
+    setSelectionState((s) => (s?.kind === 'magnet' ? null : s));
   }, [commit]);
 
   const clearMagnets = useCallback(() => {
     commit((p) => ({ ...p, magnets: [] }));
-    setSelection((s) => (s?.kind === 'magnet' ? null : s));
+    setSelectionState((s) => (s?.kind === 'magnet' ? null : s));
   }, [commit]);
 
   const addFilament = useCallback(
@@ -454,6 +729,27 @@ export function useProjectStore() {
   );
 
   const duplicateSelected = useCallback(() => {
+    if (selectedGraphicIds.length > 1) {
+      const newIds: string[] = [];
+      commit((p) => {
+        const copies: GraphicElement[] = [];
+        for (const gid of selectedGraphicIds) {
+          const item = p.graphics.find((g) => g.id === gid);
+          if (!item) continue;
+          const newId = uid('gfx');
+          newIds.push(newId);
+          copies.push({
+            ...item,
+            id: newId,
+            x: Number((item.x + 4).toFixed(1)),
+            y: Number((item.y + 4).toFixed(1)),
+          } as GraphicElement);
+        }
+        return { ...p, graphics: [...p.graphics, ...copies] };
+      });
+      if (newIds.length > 0) setGraphicSelection(newIds);
+      return;
+    }
     if (!selection) return;
     if (selection.kind === 'graphic') {
       const item = project.graphics.find((g) => g.id === selection.id);
@@ -487,19 +783,28 @@ export function useProjectStore() {
       }));
       setSelection({ kind: 'module', id: newId });
     }
-  }, [selection, project, addGraphic, addMagnet, commit]);
+  }, [selection, selectedGraphicIds, project, addGraphic, addMagnet, commit, setGraphicSelection, setSelection]);
 
   const deleteSelected = useCallback(() => {
+    if (selectedGraphicIds.length > 1) {
+      const idSet = new Set(selectedGraphicIds);
+      commit((p) => ({ ...p, graphics: p.graphics.filter((g) => !idSet.has(g.id)) }));
+      setSelection(null);
+      return;
+    }
     if (!selection) return;
     if (selection.kind === 'module') removeModule(selection.id);
     else if (selection.kind === 'graphic') removeGraphic(selection.id);
     else if (selection.kind === 'magnet') removeMagnet(selection.id);
-  }, [selection, removeModule, removeGraphic, removeMagnet]);
+  }, [selection, selectedGraphicIds, commit, setSelection, removeModule, removeGraphic, removeMagnet]);
 
   return {
     project,
     selection,
+    selectedGraphicIds,
     setSelection,
+    setGraphicSelection,
+    toggleGraphicSelection,
     canUndo: past.length > 0,
     canRedo: future.length > 0,
     undo,
@@ -516,6 +821,11 @@ export function useProjectStore() {
     addGraphic,
     updateGraphic,
     removeGraphic,
+    moveGraphicsBy,
+    updateGraphicsBatch,
+    alignGraphics,
+    distributeGraphics,
+    alignGraphicsToModule,
     addQuickLabelForModule,
     addMagnet,
     updateMagnet,

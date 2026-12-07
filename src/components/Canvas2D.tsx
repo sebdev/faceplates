@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Cpu,
+  Crosshair,
   Eye,
   EyeOff,
   Layers,
@@ -25,6 +26,8 @@ import {
   PlacedModule,
 } from '../types/project';
 import {
+  Bounds2D,
+  getGraphicBounds,
   getGridOrigin,
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
@@ -43,17 +46,40 @@ interface Canvas2DProps {
   activeModuleTool: string | null;
   magnetDiagnostics: MagnetDiagnostic[];
   fontsLoaded: boolean;
+  referenceModuleId?: string | null;
+  pickingModuleTarget?: boolean;
+  onPickReferenceModule?: (moduleId: string) => void;
+}
+
+interface SnapTarget {
+  pos: number;
+  kind: 'module' | 'plate' | 'graphic';
+}
+
+interface ActiveSmartGuide {
+  axis: 'x' | 'y';
+  pos: number;
+  kind: 'module' | 'plate' | 'graphic';
 }
 
 type DragState =
   | { kind: 'pan'; startClientX: number; startClientY: number; origX: number; origY: number }
   | {
-      kind: 'move-graphic';
-      id: string;
+      kind: 'marquee';
       startMmX: number;
       startMmY: number;
-      origX: number;
-      origY: number;
+      currMmX: number;
+      currMmY: number;
+      additive: boolean;
+    }
+  | {
+      kind: 'move-graphics';
+      items: Array<{ id: string; origX: number; origY: number }>;
+      startMmX: number;
+      startMmY: number;
+      groupBounds: Bounds2D;
+      xTargets: SnapTarget[];
+      yTargets: SnapTarget[];
     }
   | {
       kind: 'resize-box';
@@ -94,8 +120,11 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   activeModuleTool,
   magnetDiagnostics,
   fontsLoaded,
+  referenceModuleId = null,
+  pickingModuleTarget = false,
+  onPickReferenceModule,
 }) => {
-  const { project, selection, setSelection } = store;
+  const { project, selection, selectedGraphicIds, setSelection } = store;
   const { plate } = project;
 
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -103,6 +132,8 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [snapMm, setSnapMm] = useState<number>(0.5);
+  const [smartGuidesEnabled, setSmartGuidesEnabled] = useState(true);
+  const [activeGuides, setActiveGuides] = useState<ActiveSmartGuide[]>([]);
   const [showGuides, setShowGuides] = useState(true);
   const [showHardware, setShowHardware] = useState(true);
   const [showBacklight, setShowBacklight] = useState(true);
@@ -201,6 +232,16 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         mm.y <= plate.height
       ) {
         store.addMagnet(snap(mm.x), snap(mm.y));
+      } else if (activeTab === 'designer' && e.button === 0) {
+        if (!e.shiftKey) setSelection(null);
+        setDrag({
+          kind: 'marquee',
+          startMmX: mm.x,
+          startMmY: mm.y,
+          currMmX: mm.x,
+          currMmY: mm.y,
+          additive: e.shiftKey,
+        });
       } else {
         setSelection(null);
       }
@@ -223,14 +264,71 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         x: drag.origX + (e.clientX - drag.startClientX) * s,
         y: drag.origY + (e.clientY - drag.startClientY) * s,
       });
-    } else if (drag.kind === 'move-graphic') {
-      const dx = mm.x - drag.startMmX;
-      const dy = mm.y - drag.startMmY;
-      store.updateGraphic(
-        drag.id,
-        { x: snap(drag.origX + dx), y: snap(drag.origY + dy) },
-        false
-      );
+    } else if (drag.kind === 'marquee') {
+      setDrag({ ...drag, currMmX: mm.x, currMmY: mm.y });
+    } else if (drag.kind === 'move-graphics') {
+      const rawDx = mm.x - drag.startMmX;
+      const rawDy = mm.y - drag.startMmY;
+      const guides: ActiveSmartGuide[] = [];
+      let finalDx = snap(drag.items[0].origX + rawDx) - drag.items[0].origX;
+      let finalDy = snap(drag.items[0].origY + rawDy) - drag.items[0].origY;
+
+      if (smartGuidesEnabled && !e.altKey) {
+        const threshold = Math.max(0.45, Math.min(1.4, 1.15 / Math.sqrt(zoom)));
+        const b = drag.groupBounds;
+
+        // Recherche du meilleur accrochage X (gauche, centre, droite)
+        let bestXDist = threshold;
+        let bestXDelta: number | null = null;
+        let bestXGuide: ActiveSmartGuide | null = null;
+        const candX = [b.minX + rawDx, b.cx + rawDx, b.maxX + rawDx];
+        for (const t of drag.xTargets) {
+          for (const cx of candX) {
+            const dist = Math.abs(t.pos - cx);
+            if (dist < bestXDist) {
+              bestXDist = dist;
+              bestXDelta = rawDx + (t.pos - cx);
+              bestXGuide = { axis: 'x', pos: t.pos, kind: t.kind };
+            }
+          }
+        }
+        if (bestXDelta !== null && bestXGuide) {
+          finalDx = bestXDelta;
+          guides.push(bestXGuide);
+        }
+
+        // Recherche du meilleur accrochage Y (haut, centre, bas)
+        let bestYDist = threshold;
+        let bestYDelta: number | null = null;
+        let bestYGuide: ActiveSmartGuide | null = null;
+        const candY = [b.minY + rawDy, b.cy + rawDy, b.maxY + rawDy];
+        for (const t of drag.yTargets) {
+          for (const cy of candY) {
+            const dist = Math.abs(t.pos - cy);
+            if (dist < bestYDist) {
+              bestYDist = dist;
+              bestYDelta = rawDy + (t.pos - cy);
+              bestYGuide = { axis: 'y', pos: t.pos, kind: t.kind };
+            }
+          }
+        }
+        if (bestYDelta !== null && bestYGuide) {
+          finalDy = bestYDelta;
+          guides.push(bestYGuide);
+        }
+      }
+
+      setActiveGuides(guides);
+      for (const item of drag.items) {
+        store.updateGraphic(
+          item.id,
+          {
+            x: Number((item.origX + finalDx).toFixed(2)),
+            y: Number((item.origY + finalDy).toFixed(2)),
+          },
+          false
+        );
+      }
     } else if (drag.kind === 'resize-box') {
       const dx = mm.x - drag.startMmX;
       const dy = mm.y - drag.startMmY;
@@ -277,6 +375,24 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   };
 
   const handleMouseUp = () => {
+    if (drag?.kind === 'marquee') {
+      const x1 = Math.min(drag.startMmX, drag.currMmX);
+      const x2 = Math.max(drag.startMmX, drag.currMmX);
+      const y1 = Math.min(drag.startMmY, drag.currMmY);
+      const y2 = Math.max(drag.startMmY, drag.currMmY);
+      if (x2 - x1 > 1.2 || y2 - y1 > 1.2) {
+        const hitIds = project.graphics
+          .filter((g) => {
+            const b = getGraphicBounds(g);
+            return b.maxX >= x1 && b.minX <= x2 && b.maxY >= y1 && b.minY <= y2;
+          })
+          .map((g) => g.id);
+        store.setGraphicSelection(
+          drag.additive ? [...selectedGraphicIds, ...hitIds] : hitIds
+        );
+      }
+    }
+    setActiveGuides([]);
     setDrag(null);
   };
 
@@ -305,22 +421,82 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
 
   const startMoveGraphic = (e: React.MouseEvent, el: GraphicElement) => {
     e.stopPropagation();
-    setSelection({ kind: 'graphic', id: el.id });
-    if (el.locked) return;
+    if (e.shiftKey) {
+      store.toggleGraphicSelection(el.id);
+      return;
+    }
+
+    const activeIds = selectedGraphicIds.includes(el.id)
+      ? selectedGraphicIds
+      : [el.id];
+    if (!selectedGraphicIds.includes(el.id)) {
+      setSelection({ kind: 'graphic', id: el.id });
+    }
+
+    const movable = project.graphics.filter(
+      (g) => activeIds.includes(g.id) && !g.locked
+    );
+    if (movable.length === 0) return;
+
+    const movingSet = new Set(movable.map((g) => g.id));
+    const boundsList = movable.map((g) => getGraphicBounds(g));
+    const minX = Math.min(...boundsList.map((b) => b.minX));
+    const maxX = Math.max(...boundsList.map((b) => b.maxX));
+    const minY = Math.min(...boundsList.map((b) => b.minY));
+    const maxY = Math.max(...boundsList.map((b) => b.maxY));
+    const groupBounds: Bounds2D = {
+      minX,
+      maxX,
+      minY,
+      maxY,
+      cx: (minX + maxX) / 2,
+      cy: (minY + maxY) / 2,
+      width: maxX - minX,
+      height: maxY - minY,
+    };
+
+    // Cibles d'alignement magnétiques (centre plaque + centres modules + bords/centres autres graphismes)
+    const xTargets: SnapTarget[] = [{ pos: plate.width / 2, kind: 'plate' }];
+    const yTargets: SnapTarget[] = [{ pos: plate.height / 2, kind: 'plate' }];
+
+    for (const m of project.modules) {
+      xTargets.push({ pos: m.x, kind: 'module' });
+      yTargets.push({ pos: m.y, kind: 'module' });
+    }
+    for (const other of project.graphics) {
+      if (movingSet.has(other.id)) continue;
+      const ob = getGraphicBounds(other);
+      xTargets.push(
+        { pos: ob.minX, kind: 'graphic' },
+        { pos: ob.cx, kind: 'graphic' },
+        { pos: ob.maxX, kind: 'graphic' }
+      );
+      yTargets.push(
+        { pos: ob.minY, kind: 'graphic' },
+        { pos: ob.cy, kind: 'graphic' },
+        { pos: ob.maxY, kind: 'graphic' }
+      );
+    }
+
     const mm = clientToMm(e.clientX, e.clientY);
     setDrag({
-      kind: 'move-graphic',
-      id: el.id,
+      kind: 'move-graphics',
+      items: movable.map((g) => ({ id: g.id, origX: g.x, origY: g.y })),
       startMmX: mm.x,
       startMmY: mm.y,
-      origX: el.x,
-      origY: el.y,
+      groupBounds,
+      xTargets,
+      yTargets,
     });
   };
 
   const startMoveModule = (e: React.MouseEvent, mod: PlacedModule) => {
     e.stopPropagation();
     setModuleMenu(null);
+    if (activeTab === 'designer' && pickingModuleTarget) {
+      onPickReferenceModule?.(mod.id);
+      return;
+    }
     setSelection({ kind: 'module', id: mod.id });
     if (activeTab === 'builder' && !mod.gridLocked) {
       const mm = clientToMm(e.clientX, e.clientY);
@@ -341,7 +517,11 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         ? `Cliquez sur une case vide pour poser « ${getModuleDef(activeModuleTool).shortName} » • Utilisez ••• sur un module pour le tourner ou le retirer`
         : 'Sélectionnez un module à gauche puis cliquez sur une case vide de la grille'
       : activeTab === 'designer'
-        ? 'Glissez les textes, cadres et symboles • Alt+Glisser ou molette pour naviguer'
+        ? pickingModuleTarget
+          ? 'Mode cible : cliquez sur un module de la plaque pour le choisir comme référence d’alignement (Échap pour annuler)'
+          : selectedGraphicIds.length > 1
+            ? `${selectedGraphicIds.length} éléments sélectionnés • Utilisez les outils d'alignement à droite ou les flèches du clavier`
+            : 'Glissez pour aligner (guides aimantés) • Shift+Clic ou cadre pour multi-sélection • Flèches = ±0.5 mm'
         : 'Cliquez sur la plaque pour ajouter un aimant Ø 3×1 mm • Glissez pour ajuster';
 
   const openModuleMenu = (e: React.MouseEvent, mod: PlacedModule) => {
@@ -391,7 +571,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           cursor:
             drag?.kind === 'pan'
               ? 'grabbing'
-              : activeTab === 'magnets'
+              : activeTab === 'magnets' || pickingModuleTarget
                 ? 'crosshair'
                 : 'default',
         }}
@@ -698,7 +878,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
 
         {/* Éléments graphiques 2D vectorisés (faceplate) */}
         {shouldShowGraphics && renderedGraphics.map(({ el, groups, color }) => {
-          const isSelected = selection?.kind === 'graphic' && selection.id === el.id;
+          const isSelected = selectedGraphicIds.includes(el.id);
           return (
             <g
               key={el.id}
@@ -726,6 +906,134 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             </g>
           );
         })}
+
+        {/* Cadre englobant de multi-sélection */}
+        {activeTab === 'designer' && selectedGraphicIds.length > 1 && (() => {
+          const selGraphics = project.graphics.filter((g) => selectedGraphicIds.includes(g.id));
+          if (selGraphics.length < 2) return null;
+          const bs = selGraphics.map((g) => getGraphicBounds(g));
+          const minX = Math.min(...bs.map((b) => b.minX)) - 1.2;
+          const maxX = Math.max(...bs.map((b) => b.maxX)) + 1.2;
+          const minY = Math.min(...bs.map((b) => b.minY)) - 1.2;
+          const maxY = Math.max(...bs.map((b) => b.maxY)) + 1.2;
+          return (
+            <rect
+              x={minX}
+              y={minY}
+              width={maxX - minX}
+              height={maxY - minY}
+              fill="rgba(56, 189, 248, 0.05)"
+              stroke="#38bdf8"
+              strokeWidth={0.4}
+              strokeDasharray="1.8 1.2"
+              pointerEvents="none"
+            />
+          );
+        })()}
+
+        {/* Guides d'alignement intelligents (Smart Guides) en direct */}
+        {activeGuides.length > 0 && (
+          <g pointerEvents="none">
+            {activeGuides.map((g, i) => {
+              const strokeColor =
+                g.kind === 'module'
+                  ? '#f59e0b'
+                  : g.kind === 'plate'
+                    ? '#38bdf8'
+                    : '#ec4899';
+              return g.axis === 'x' ? (
+                <g key={`sg-x-${i}`}>
+                  <line
+                    x1={g.pos}
+                    y1={-4}
+                    x2={g.pos}
+                    y2={plate.height + 4}
+                    stroke={strokeColor}
+                    strokeWidth={0.35}
+                    strokeDasharray="1.6 1.2"
+                  />
+                </g>
+              ) : (
+                <g key={`sg-y-${i}`}>
+                  <line
+                    x1={-4}
+                    y1={g.pos}
+                    x2={plate.width + 4}
+                    y2={g.pos}
+                    stroke={strokeColor}
+                    strokeWidth={0.35}
+                    strokeDasharray="1.6 1.2"
+                  />
+                </g>
+              );
+            })}
+          </g>
+        )}
+
+        {/* Repère visuel du module de référence sélectionné + zones cliquables en mode pipette (Designer 2D) */}
+        {activeTab === 'designer' &&
+          (pickingModuleTarget || (referenceModuleId && selectedGraphicIds.length > 0)) && (
+            <g>
+              {project.modules.map((mod) => {
+                const isRef = mod.id === referenceModuleId;
+                if (!pickingModuleTarget && !isRef) return null;
+                const span = getModuleSpan(mod.moduleId, mod.rotation);
+                const w = span.colSpan * plate.cellWidth;
+                const h = span.rowSpan * plate.cellHeight;
+                return (
+                  <g
+                    key={`refmod-${mod.id}`}
+                    onMouseDown={(e) => {
+                      if (!pickingModuleTarget) return;
+                      e.stopPropagation();
+                      onPickReferenceModule?.(mod.id);
+                    }}
+                    style={{
+                      cursor: pickingModuleTarget ? 'crosshair' : 'default',
+                      pointerEvents: pickingModuleTarget ? 'all' : 'none',
+                    }}
+                  >
+                    <rect
+                      x={mod.x - w / 2 + 0.8}
+                      y={mod.y - h / 2 + 0.8}
+                      width={w - 1.6}
+                      height={h - 1.6}
+                      rx={2}
+                      fill={
+                        isRef
+                          ? 'rgba(245, 158, 11, 0.08)'
+                          : 'rgba(245, 158, 11, 0.03)'
+                      }
+                      stroke="#f59e0b"
+                      strokeWidth={isRef ? 0.65 : 0.4}
+                      strokeDasharray={isRef ? '2.2 1.2' : '1.4 1.4'}
+                    />
+                    {isRef && (
+                      <g pointerEvents="none">
+                        <line x1={mod.x - 2.4} y1={mod.y} x2={mod.x + 2.4} y2={mod.y} stroke="#f59e0b" strokeWidth={0.45} />
+                        <line x1={mod.x} y1={mod.y - 2.4} x2={mod.x} y2={mod.y + 2.4} stroke="#f59e0b" strokeWidth={0.45} />
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
+          )}
+
+        {/* Rectangle de sélection (Marquee) */}
+        {drag?.kind === 'marquee' && (
+          <rect
+            x={Math.min(drag.startMmX, drag.currMmX)}
+            y={Math.min(drag.startMmY, drag.currMmY)}
+            width={Math.abs(drag.currMmX - drag.startMmX)}
+            height={Math.abs(drag.currMmY - drag.startMmY)}
+            fill="rgba(56, 189, 248, 0.12)"
+            stroke="#38bdf8"
+            strokeWidth={0.4}
+            strokeDasharray="1.6 1.2"
+            pointerEvents="none"
+          />
+        )}
 
         {/* Poignées d'édition de l'élément graphique sélectionné */}
         {selectedGraphic && selectedGraphic.type === 'box' && (
@@ -924,6 +1232,17 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         </label>
 
         <div className="hud-divider" />
+
+        {activeTab === 'designer' && (
+          <button
+            className={`btn btn-sm ${smartGuidesEnabled ? 'btn-primary' : ''}`}
+            onClick={() => setSmartGuidesEnabled((v) => !v)}
+            title="Activer les guides d'alignement magnétiques (centres modules, autres textes et plaque)"
+          >
+            <Crosshair size={13} />
+            Align. auto
+          </button>
+        )}
 
         <button
           className={`btn btn-sm ${showHardware ? 'btn-primary' : ''}`}

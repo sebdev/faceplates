@@ -448,7 +448,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           <div className="module-list">
             {project.graphics.map((g) => {
               const fil = project.filaments.find((f) => f.id === g.filamentId);
-              const isSel = store.selection?.kind === 'graphic' && store.selection.id === g.id;
+              const isSel = store.selectedGraphicIds.includes(g.id);
               const label =
                 g.type === 'text'
                   ? `T: ${g.text}`
@@ -466,7 +466,13 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   key={g.id}
                   className={`module-card ${isSel ? 'active' : ''}`}
                   style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
-                  onClick={() => store.setSelection({ kind: 'graphic', id: g.id })}
+                  onClick={(e) => {
+                    if (e.shiftKey) {
+                      store.toggleGraphicSelection(g.id);
+                    } else {
+                      store.setSelection({ kind: 'graphic', id: g.id });
+                    }
+                  }}
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
                     <span
