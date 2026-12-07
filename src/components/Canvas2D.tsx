@@ -1073,6 +1073,35 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           </g>
         )}
 
+        {selectedGraphic && selectedGraphic.type === 'radial' && (
+          <g pointerEvents="none">
+            <circle
+              cx={selectedGraphic.x}
+              cy={selectedGraphic.y}
+              r={1.1}
+              fill="none"
+              stroke="#38bdf8"
+              strokeWidth={0.35}
+            />
+            <line
+              x1={selectedGraphic.x - 2.2}
+              y1={selectedGraphic.y}
+              x2={selectedGraphic.x + 2.2}
+              y2={selectedGraphic.y}
+              stroke="#38bdf8"
+              strokeWidth={0.35}
+            />
+            <line
+              x1={selectedGraphic.x}
+              y1={selectedGraphic.y - 2.2}
+              x2={selectedGraphic.x}
+              y2={selectedGraphic.y + 2.2}
+              stroke="#38bdf8"
+              strokeWidth={0.35}
+            />
+          </g>
+        )}
+
         {selectedGraphic &&
           (selectedGraphic.type === 'line' || selectedGraphic.type === 'arrow') && (
             <circle

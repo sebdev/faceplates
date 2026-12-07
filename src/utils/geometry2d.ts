@@ -550,8 +550,9 @@ export function getGraphicBounds(el: GraphicElement): Bounds2D {
     maxX,
     minY,
     maxY,
-    cx: (minX + maxX) / 2,
-    cy: (minY + maxY) / 2,
+    // Pour une graduation radiale, le centre de référence est toujours le centre exact de l'arc (el.x, el.y)
+    cx: el.type === 'radial' ? el.x : (minX + maxX) / 2,
+    cy: el.type === 'radial' ? el.y : (minY + maxY) / 2,
     width: Math.max(0.01, maxX - minX),
     height: Math.max(0.01, maxY - minY),
   };
