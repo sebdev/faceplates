@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Cpu,
   Eye,
@@ -7,6 +7,9 @@ import {
   Lightbulb,
   Magnet,
   Maximize2,
+  RotateCcw,
+  RotateCw,
+  Trash2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -25,6 +28,7 @@ import {
   getGridOrigin,
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
+  getModuleSpan,
   graphicToPolyGroups2D,
   isGridCellOccupied,
   isIntersectionInsideModule,
@@ -94,6 +98,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   const { project, selection, setSelection } = store;
   const { plate } = project;
 
+  const viewportRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -105,6 +110,15 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   const [showMagnetsXray, setShowMagnetsXray] = useState(false);
   const [cursorMm, setCursorMm] = useState<{ x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [moduleMenu, setModuleMenu] = useState<{
+    moduleId: string;
+    left: number;
+    top: number;
+  } | null>(null);
+
+  useEffect(() => {
+    setModuleMenu(null);
+  }, [activeTab]);
 
   const isControlPanelView = activeTab === 'builder' && showHardware && !showFaceplateInBuilder;
   const shouldShowGraphics = activeTab !== 'builder' || showFaceplateInBuilder;
@@ -157,11 +171,13 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
+    setModuleMenu(null);
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
     setZoom((z) => Math.max(0.45, Math.min(8, Number((z * factor).toFixed(3)))));
   };
 
   const handleSvgMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    setModuleMenu(null);
     // Clic milieu ou Alt+clic pour déplacer la vue
     if (e.button === 1 || (e.button === 0 && e.altKey)) {
       e.preventDefault();
@@ -336,13 +352,41 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         ? 'Glissez les textes, cadres et symboles • Alt+Glisser ou molette pour naviguer'
         : 'Cliquez sur la plaque pour ajouter un aimant Ø 3×1 mm • Glissez pour ajuster';
 
+  const openModuleMenu = (e: React.MouseEvent, mod: PlacedModule) => {
+    e.stopPropagation();
+    setSelection({ kind: 'module', id: mod.id });
+    if (moduleMenu?.moduleId === mod.id) {
+      setModuleMenu(null);
+      return;
+    }
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const rect = vp.getBoundingClientRect();
+    const menuW = 176;
+    const menuH = 128;
+    let left = e.clientX - rect.left - 12;
+    let top = e.clientY - rect.top + 14;
+    if (left + menuW > rect.width - 10) left = Math.max(10, rect.width - menuW - 10);
+    if (top + menuH > rect.height - 64) top = Math.max(10, e.clientY - rect.top - menuH - 12);
+    setModuleMenu({ moduleId: mod.id, left, top });
+  };
+
+  const activeMenuModule = moduleMenu
+    ? project.modules.find((m) => m.id === moduleMenu.moduleId) ?? null
+    : null;
+
+  const rotateModuleBy = (mod: PlacedModule, delta: 90 | 270) => {
+    const nextRot = ((mod.rotation + delta) % 360) as 0 | 90 | 180 | 270;
+    store.updateModule(mod.id, { rotation: nextRot });
+  };
+
   const selectedGraphic =
     selection?.kind === 'graphic'
       ? project.graphics.find((g) => g.id === selection.id)
       : null;
 
   return (
-    <div className="viewport">
+    <div ref={viewportRef} className="viewport">
       <div className="canvas-banner">
         <span>{bannerHint}</span>
       </div>
@@ -624,6 +668,42 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           </g>
         )}
 
+        {/* Boutons 3 points (menu Rotation CW / Rotation CCW / Retirer) au premier plan en mode 1. Modules */}
+        {activeTab === 'builder' && (
+          <g>
+            {project.modules.map((mod) => {
+              const span = getModuleSpan(mod.moduleId, mod.rotation);
+              const halfW = (span.colSpan * plate.cellWidth) / 2;
+              const halfH = (span.rowSpan * plate.cellHeight) / 2;
+              const bx = mod.x + halfW - 3.6;
+              const by = mod.y - halfH + 3.6;
+              const isMenuOpen = moduleMenu?.moduleId === mod.id;
+              return (
+                <g
+                  key={`dots-${mod.id}`}
+                  className={`module-dots-trigger ${isMenuOpen ? 'open' : ''}`}
+                  transform={`translate(${bx} ${by})`}
+                  style={{ cursor: 'pointer' }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => openModuleMenu(e, mod)}
+                >
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={2.55}
+                    fill={isMenuOpen ? '#ffffff' : '#e2e8f0'}
+                    stroke="#334155"
+                    strokeWidth={0.35}
+                  />
+                  <circle cx={-1.05} cy={0} r={0.34} fill="#0f172a" />
+                  <circle cx={0} cy={0} r={0.34} fill="#0f172a" />
+                  <circle cx={1.05} cy={0} r={0.34} fill="#0f172a" />
+                </g>
+              );
+            })}
+          </g>
+        )}
+
         {/* Éléments graphiques 2D vectorisés (faceplate) */}
         {shouldShowGraphics && renderedGraphics.map(({ el, groups, color }) => {
           const isSelected = selection?.kind === 'graphic' && selection.id === el.id;
@@ -768,6 +848,40 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             );
           })}
       </svg>
+
+      {/* Menu déroulant 3 points du module sélectionné */}
+      {activeTab === 'builder' && activeMenuModule && moduleMenu && (
+        <div
+          className="module-menu-popover"
+          style={{ left: moduleMenu.left, top: moduleMenu.top }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            className="module-menu-item"
+            onClick={() => rotateModuleBy(activeMenuModule, 90)}
+          >
+            <RotateCw size={15} />
+            Rotation CW
+          </button>
+          <button
+            className="module-menu-item"
+            onClick={() => rotateModuleBy(activeMenuModule, 270)}
+          >
+            <RotateCcw size={15} />
+            Rotation CCW
+          </button>
+          <button
+            className="module-menu-item danger"
+            onClick={() => {
+              store.removeModule(activeMenuModule.id);
+              setModuleMenu(null);
+            }}
+          >
+            <Trash2 size={15} />
+            Retirer
+          </button>
+        </div>
+      )}
 
       {/* HUD flottant en bas du canvas */}
       <div className="canvas-hud">

@@ -551,6 +551,62 @@ body,
   text-align: center;
 }
 
+/* Menu contextuel 3 points sur les modules (façon Switchology) */
+.module-menu-popover {
+  position: absolute;
+  z-index: 30;
+  min-width: 168px;
+  background: #f8fafc;
+  color: #0f172a;
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.module-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.module-menu-item:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.module-menu-item.danger {
+  color: #b91c1c;
+}
+
+.module-menu-item.danger:hover {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.module-dots-trigger {
+  opacity: 0.78;
+  transition: opacity 0.14s ease;
+}
+
+.module-dots-trigger:hover,
+.module-dots-trigger.open {
+  opacity: 1;
+}
+
 /* Modal d'export */
 .modal-backdrop {
   position: fixed;
