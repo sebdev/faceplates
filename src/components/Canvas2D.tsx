@@ -320,15 +320,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
 
   const startMoveModule = (e: React.MouseEvent, mod: PlacedModule) => {
     e.stopPropagation();
-    if (activeTab === 'builder' && activeModuleTool && mod.gridLocked) {
-      // Calculer la cellule exacte cliquée (important quand on clique sur un module multi-slots !)
-      const mm = clientToMm(e.clientX, e.clientY);
-      const { originX: ox, originY: oy } = getGridOrigin(plate);
-      const targetCol = Math.max(0, Math.min(plate.cols - 1, Math.floor((mm.x - ox) / plate.cellWidth)));
-      const targetRow = Math.max(0, Math.min(plate.rows - 1, Math.floor((mm.y - oy) / plate.cellHeight)));
-      store.placeModuleInCell(targetCol, targetRow, activeModuleTool);
-      return;
-    }
+    setModuleMenu(null);
     setSelection({ kind: 'module', id: mod.id });
     if (activeTab === 'builder' && !mod.gridLocked) {
       const mm = clientToMm(e.clientX, e.clientY);
@@ -346,8 +338,8 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   const bannerHint =
     activeTab === 'builder'
       ? activeModuleTool
-        ? `Mode placement : cliquez sur une case de la grille pour poser « ${getModuleDef(activeModuleTool).shortName} »`
-        : 'Sélectionnez un module à gauche puis cliquez sur la grille Switchology'
+        ? `Cliquez sur une case vide pour poser « ${getModuleDef(activeModuleTool).shortName} » • Utilisez ••• sur un module pour le tourner ou le retirer`
+        : 'Sélectionnez un module à gauche puis cliquez sur une case vide de la grille'
       : activeTab === 'designer'
         ? 'Glissez les textes, cadres et symboles • Alt+Glisser ou molette pour naviguer'
         : 'Cliquez sur la plaque pour ajouter un aimant Ø 3×1 mm • Glissez pour ajuster';

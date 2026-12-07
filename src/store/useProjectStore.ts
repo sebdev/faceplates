@@ -149,21 +149,25 @@ export function useProjectStore() {
   const placeModuleInCell = useCallback(
     (col: number, row: number, moduleId: string) => {
       const newId = uid('mod');
+      let placed = false;
       commit((p) => {
         const { colSpan, rowSpan } = getModuleSpan(moduleId, 0);
         const clampedCol = Math.max(0, Math.min(Math.max(0, p.plate.cols - colSpan), col));
         const clampedRow = Math.max(0, Math.min(Math.max(0, p.plate.rows - rowSpan), row));
         const newRect = { col: clampedCol, row: clampedRow, colSpan, rowSpan };
-        const center = getGridCellCenter(p.plate, clampedCol, clampedRow, colSpan, rowSpan);
 
-        const filtered = p.modules.filter((m) => {
-          if (!m.gridLocked) return true;
+        // Ne jamais écraser un module déjà présent sur la grille
+        const hasOverlap = p.modules.some((m) => {
+          if (!m.gridLocked) return false;
           const span = getModuleSpan(m.moduleId, m.rotation);
-          return !modulesOverlapOnGrid(
+          return modulesOverlapOnGrid(
             { col: m.col, row: m.row, colSpan: span.colSpan, rowSpan: span.rowSpan },
             newRect
           );
         });
+        if (hasOverlap) return p;
+
+        const center = getGridCellCenter(p.plate, clampedCol, clampedRow, colSpan, rowSpan);
         const mod: PlacedModule = {
           id: newId,
           moduleId,
@@ -174,9 +178,12 @@ export function useProjectStore() {
           y: center.y,
           rotation: 0,
         };
-        return { ...p, modules: [...filtered, mod] };
+        placed = true;
+        return { ...p, modules: [...p.modules, mod] };
       });
-      setSelection({ kind: 'module', id: newId });
+      if (placed) {
+        setSelection({ kind: 'module', id: newId });
+      }
     },
     [commit]
   );
@@ -234,18 +241,18 @@ export function useProjectStore() {
           const updatedMod: PlacedModule = { ...next, col, row, ...center };
           const newRect = { col, row, colSpan, rowSpan };
 
-          // Supprimer d'éventuels modules recouverts par la nouvelle empreinte multi-slots
-          const modules = p.modules
-            .filter((m) => {
-              if (m.id === id || !m.gridLocked) return true;
-              const sp = getModuleSpan(m.moduleId, m.rotation);
-              return !modulesOverlapOnGrid(
-                { col: m.col, row: m.row, colSpan: sp.colSpan, rowSpan: sp.rowSpan },
-                newRect
-              );
-            })
-            .map((m) => (m.id === id ? updatedMod : m));
+          // Empêcher d'écraser un autre module déjà présent sur la grille
+          const hasOverlap = p.modules.some((m) => {
+            if (m.id === id || !m.gridLocked) return false;
+            const sp = getModuleSpan(m.moduleId, m.rotation);
+            return modulesOverlapOnGrid(
+              { col: m.col, row: m.row, colSpan: sp.colSpan, rowSpan: sp.rowSpan },
+              newRect
+            );
+          });
+          if (hasOverlap) return p;
 
+          const modules = p.modules.map((m) => (m.id === id ? updatedMod : m));
           return { ...p, modules };
         },
         recordHistory
