@@ -3,6 +3,7 @@ import {
   createEmptyProject,
   createFA18Preset,
   createStarCitizenPreset,
+  DEFAULT_MAGNET_DEFAULTS,
   DEFAULT_MARKING_DEPTH,
   PLATE_PRESETS,
 } from '../data/presets';
@@ -46,7 +47,35 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
     const center = getGridCellCenter(plate, col, row, colSpan, rowSpan);
     return { ...m, col, row, ...center };
   });
-  return { ...project, modules };
+
+  // Migration transparente : active le lamage collerette Switchology (Ø 8.6 × 1.1 mm + encoche 0.25 mm)
+  // sur les projets existants qui n'avaient pas encore ce paramètre défini.
+  const rawDefaults = project.magnetDefaults ?? DEFAULT_MAGNET_DEFAULTS;
+  const needsCounterboreInit = rawDefaults.counterboreEnabled === undefined;
+  const magnetDefaults: MagnetDefaults = {
+    ...DEFAULT_MAGNET_DEFAULTS,
+    ...rawDefaults,
+    counterboreEnabled: needsCounterboreInit
+      ? (plate.gridEnabled ?? true)
+      : rawDefaults.counterboreEnabled,
+    counterboreDiameter: rawDefaults.counterboreDiameter ?? DEFAULT_MAGNET_DEFAULTS.counterboreDiameter,
+    counterboreDepth: rawDefaults.counterboreDepth ?? DEFAULT_MAGNET_DEFAULTS.counterboreDepth,
+    magnetRecessDepth: rawDefaults.magnetRecessDepth ?? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth,
+  };
+
+  const magnets = (project.magnets ?? []).map((mag) =>
+    mag.counterboreEnabled === undefined
+      ? {
+          ...mag,
+          counterboreEnabled: magnetDefaults.counterboreEnabled,
+          counterboreDiameter: magnetDefaults.counterboreDiameter,
+          counterboreDepth: magnetDefaults.counterboreDepth,
+          magnetRecessDepth: magnetDefaults.magnetRecessDepth,
+        }
+      : mag
+  );
+
+  return { ...project, modules, magnetDefaults, magnets };
 }
 
 function deepClone<T>(obj: T): T {
@@ -1046,6 +1075,10 @@ export function useProjectStore() {
           depth: d.depth,
           xyClearance: d.xyClearance,
           depthClearance: d.depthClearance,
+          counterboreEnabled: d.counterboreEnabled,
+          counterboreDiameter: d.counterboreDiameter,
+          counterboreDepth: d.counterboreDepth,
+          magnetRecessDepth: d.magnetRecessDepth,
         };
         return { ...p, magnets: [...p.magnets, mag] };
       });
@@ -1089,6 +1122,10 @@ export function useProjectStore() {
               depth: magnetDefaults.depth,
               xyClearance: magnetDefaults.xyClearance,
               depthClearance: magnetDefaults.depthClearance,
+              counterboreEnabled: magnetDefaults.counterboreEnabled,
+              counterboreDiameter: magnetDefaults.counterboreDiameter,
+              counterboreDepth: magnetDefaults.counterboreDepth,
+              magnetRecessDepth: magnetDefaults.magnetRecessDepth,
             }))
           : p.magnets;
         return { ...p, magnetDefaults, magnets };

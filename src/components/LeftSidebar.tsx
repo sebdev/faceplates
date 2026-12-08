@@ -16,7 +16,7 @@ import { MODULE_CATALOG } from '../data/modules';
 import { PLATE_PRESETS } from '../data/presets';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab, GraphicElement } from '../types/project';
-import { getMagnetPocketDepth } from '../utils/geometry2d';
+import { getMagnetSteppedDepths } from '../utils/geometry2d';
 import { ModuleThumbnail } from './ModuleHardwareSvg';
 import { NumberInput } from './NumberInput';
 
@@ -589,34 +589,121 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 onChange={(v) => store.updateMagnetDefaults({ xyClearance: v }, true)}
               />
             </div>
-            <div className="field">
-              <label>Jeu Prof. (+mm)</label>
-              <NumberInput
-                step={0.05}
-                min={0}
-                max={0.8}
-                value={magnetDefaults.depthClearance}
-                onChange={(v) => store.updateMagnetDefaults({ depthClearance: v }, true)}
+            {!magnetDefaults.counterboreEnabled && (
+              <div className="field">
+                <label>Jeu Prof. (+mm)</label>
+                <NumberInput
+                  step={0.05}
+                  min={0}
+                  max={0.8}
+                  value={magnetDefaults.depthClearance}
+                  onChange={(v) => store.updateMagnetDefaults({ depthClearance: v }, true)}
+                />
+              </div>
+            )}
+          </div>
+
+          <div
+            style={{
+              marginTop: 10,
+              paddingTop: 10,
+              borderTop: '1px solid var(--border)',
+            }}
+          >
+            <label className="checkbox-row" style={{ marginBottom: 8 }}>
+              <input
+                type="checkbox"
+                checked={!!magnetDefaults.counterboreEnabled}
+                onChange={(e) =>
+                  store.updateMagnetDefaults(
+                    {
+                      counterboreEnabled: e.target.checked,
+                      counterboreDiameter: magnetDefaults.counterboreDiameter ?? 8.6,
+                      counterboreDepth: magnetDefaults.counterboreDepth ?? 1.1,
+                      magnetRecessDepth: magnetDefaults.magnetRecessDepth ?? 0.25,
+                    },
+                    true
+                  )
+                }
               />
-            </div>
+              <span>Lamage collerette de vis (poche étagée)</span>
+            </label>
+
+            {magnetDefaults.counterboreEnabled && (
+              <div className="field-grid">
+                <div className="field">
+                  <label>Ø Lamage (mm)</label>
+                  <NumberInput
+                    step={0.1}
+                    min={4}
+                    max={14}
+                    value={magnetDefaults.counterboreDiameter ?? 8.6}
+                    onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
+                  />
+                </div>
+                <div className="field">
+                  <label>Prof. Lamage (mm)</label>
+                  <NumberInput
+                    step={0.05}
+                    min={0.2}
+                    max={3}
+                    value={magnetDefaults.counterboreDepth ?? 1.1}
+                    onChange={(v) => store.updateMagnetDefaults({ counterboreDepth: v }, true)}
+                  />
+                </div>
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                  <label>Encoche centrage aimant au fond (mm)</label>
+                  <NumberInput
+                    step={0.05}
+                    min={0}
+                    max={1.5}
+                    value={magnetDefaults.magnetRecessDepth ?? 0.25}
+                    onChange={(v) => store.updateMagnetDefaults({ magnetRecessDepth: v }, true)}
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
             {(() => {
-              const pocketDepth = getMagnetPocketDepth(magnetDefaults);
+              const depths = getMagnetSteppedDepths(magnetDefaults);
+              const innerLabel =
+                magnetDefaults.shape === 'circle'
+                  ? `Ø ${(magnetDefaults.diameter + magnetDefaults.xyClearance).toFixed(2)} mm`
+                  : `${(magnetDefaults.width + magnetDefaults.xyClearance).toFixed(2)} × ${(magnetDefaults.height + magnetDefaults.xyClearance).toFixed(2)} mm`;
+              if (depths.counterboreEnabled) {
+                const cbDia = magnetDefaults.counterboreDiameter ?? 8.6;
+                const magnetInCrown = Math.max(0, magnetDefaults.depth - depths.recessDepth);
+                return (
+                  <div>
+                    Lamage collerette :{' '}
+                    <strong>
+                      Ø {cbDia.toFixed(1)} × {depths.counterboreDepth.toFixed(2)} mm
+                    </strong>
+                    <br />
+                    Encoche aimant :{' '}
+                    <strong>
+                      {innerLabel} × +{depths.recessDepth.toFixed(2)} mm
+                    </strong>{' '}
+                    (tot. {depths.totalDepth.toFixed(2)} mm).
+                    <br />
+                    Aimant dans la couronne :{' '}
+                    <strong>{magnetInCrown.toFixed(2)} mm</strong>.
+                    <br />
+                    Paroi restante :{' '}
+                    <strong>{(plate.thickness - depths.totalDepth).toFixed(2)} mm</strong> (plaque{' '}
+                    {plate.thickness} mm).
+                  </div>
+                );
+              }
               return (
                 <div>
-                  Poche usinée :{' '}
-                  <strong>
-                    {magnetDefaults.shape === 'circle'
-                      ? `Ø ${(magnetDefaults.diameter + magnetDefaults.xyClearance).toFixed(2)} mm`
-                      : `${(magnetDefaults.width + magnetDefaults.xyClearance).toFixed(2)} × ${(magnetDefaults.height + magnetDefaults.xyClearance).toFixed(2)} mm`}
-                  </strong>{' '}
-                  × prof.{' '}
-                  <strong>{pocketDepth.toFixed(2)} mm</strong>.
+                  Poche usinée : <strong>{innerLabel}</strong> × prof.{' '}
+                  <strong>{depths.totalDepth.toFixed(2)} mm</strong>.
                   <br />
                   Paroi restante :{' '}
-                  <strong>{(plate.thickness - pocketDepth).toFixed(2)} mm</strong> (sur plaque{' '}
+                  <strong>{(plate.thickness - depths.totalDepth).toFixed(2)} mm</strong> (sur plaque{' '}
                   {plate.thickness} mm).
                 </div>
               );

@@ -8,8 +8,9 @@ import manifoldWasmUrl from 'manifold-3d/manifold.wasm?url';
 import { FaceplateProject } from '../types/project';
 import { preloadAllFonts, Pt2 } from './fontEngine';
 import {
-  getMagnetPocketDepth,
+  getMagnetCounterborePolygon,
   getMagnetPocketPolygon,
+  getMagnetSteppedDepths,
   getModuleCutoutPolygons,
   graphicToPolyGroups2D,
   roundedRectPolygon,
@@ -241,17 +242,44 @@ export async function buildPlate3D(
       topClipCS = track(plateNetCS2D.intersect(topInsetCS));
     }
 
-    // 4. Poches d'aimants au dos (face z = 0)
+    // 4. Poches d'aimants au dos (face z = 0) — mode simple ou poche étagée (lamage collerette + encoche aimant)
     if (magnets.length > 0) {
       const magnetSolids: Manifold[] = [];
       for (const mag of magnets) {
-        const poly = toCenteredPolygons([getMagnetPocketPolygon(mag)], W, H, true);
-        if (poly.length === 0) continue;
-        const magCS = track(new CS(poly, 'Positive'));
-        const pocketDepth = Math.min(T + 0.2, getMagnetPocketDepth(mag));
-        // Déborde de -0.25 en Z négatif pour éviter toute face coplanaire
-        const pocketSolid = track(magCS.extrude(pocketDepth + 0.25).translate(0, 0, -0.25));
-        magnetSolids.push(pocketSolid);
+        const depths = getMagnetSteppedDepths(mag);
+
+        if (depths.counterboreEnabled) {
+          // 4a. Lamage extérieur (dégagement collerette de vis Switchology)
+          const cbPolyRaw = getMagnetCounterborePolygon(mag);
+          if (cbPolyRaw) {
+            const cbPoly = toCenteredPolygons([cbPolyRaw], W, H, true);
+            if (cbPoly.length > 0) {
+              const cbCS = track(new CS(cbPoly, 'Positive'));
+              const cbDepth = Math.min(T + 0.2, depths.counterboreDepth);
+              const cbSolid = track(cbCS.extrude(cbDepth + 0.25).translate(0, 0, -0.25));
+              magnetSolids.push(cbSolid);
+            }
+          }
+          // 4b. Encoche centrale de centrage de l'aimant au fond du lamage (si > 0)
+          if (depths.recessDepth > 0.01) {
+            const innerPoly = toCenteredPolygons([getMagnetPocketPolygon(mag)], W, H, true);
+            if (innerPoly.length > 0) {
+              const innerCS = track(new CS(innerPoly, 'Positive'));
+              const totalDepth = Math.min(T + 0.2, depths.totalDepth);
+              const innerSolid = track(innerCS.extrude(totalDepth + 0.25).translate(0, 0, -0.25));
+              magnetSolids.push(innerSolid);
+            }
+          }
+        } else {
+          // Mode poche simple classique
+          const poly = toCenteredPolygons([getMagnetPocketPolygon(mag)], W, H, true);
+          if (poly.length === 0) continue;
+          const magCS = track(new CS(poly, 'Positive'));
+          const pocketDepth = Math.min(T + 0.2, depths.totalDepth);
+          // Déborde de -0.25 en Z négatif pour éviter toute face coplanaire
+          const pocketSolid = track(magCS.extrude(pocketDepth + 0.25).translate(0, 0, -0.25));
+          magnetSolids.push(pocketSolid);
+        }
       }
       if (magnetSolids.length > 0) {
         const allMagnets = track(MF.union(magnetSolids));

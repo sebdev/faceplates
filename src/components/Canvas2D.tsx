@@ -30,6 +30,7 @@ import {
   computeGridDropPlan,
   getGraphicBounds,
   getGridOrigin,
+  getMagnetCounterborePolygon,
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
   getModuleSpan,
@@ -1321,6 +1322,8 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             const diag = diagMap.get(mag.id);
             const poly = getMagnetPocketPolygon(mag);
             const d = polygonsToSvgPath([poly]);
+            const cbPoly = getMagnetCounterborePolygon(mag);
+            const cbD = cbPoly ? polygonsToSvgPath([cbPoly]) : null;
             const strokeColor =
               diag?.severity === 'error'
                 ? '#ef4444'
@@ -1333,6 +1336,12 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
                 : diag?.severity === 'warning'
                   ? 'rgba(245, 158, 11, 0.25)'
                   : 'rgba(56, 189, 248, 0.22)';
+            const cbFillColor =
+              diag?.severity === 'error'
+                ? 'rgba(239, 68, 68, 0.12)'
+                : diag?.severity === 'warning'
+                  ? 'rgba(245, 158, 11, 0.12)'
+                  : 'rgba(99, 102, 241, 0.14)';
 
             return (
               <g
@@ -1352,6 +1361,16 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
                 }}
                 style={{ cursor: 'move' }}
               >
+                {cbD && (
+                  <path
+                    d={cbD}
+                    fill={cbFillColor}
+                    stroke={isSelected ? '#ffffff' : strokeColor}
+                    strokeOpacity={isSelected ? 0.9 : 0.7}
+                    strokeWidth={isSelected ? 0.5 : 0.35}
+                    strokeDasharray="1.5 0.9"
+                  />
+                )}
                 <path
                   d={d}
                   fill={fillColor}

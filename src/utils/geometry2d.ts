@@ -419,6 +419,16 @@ export function getMagnetPocketPolygon(magnet: MagnetPocket): Pt2[] {
   return roundedRectPolygon(magnet.x - w / 2, magnet.y - h / 2, w, h, 0.4, 4);
 }
 
+/**
+ * Polygone 2D du lamage extérieur (collerette de vis Switchology Ø 8×1 mm) si activé.
+ */
+export function getMagnetCounterborePolygon(magnet: MagnetPocket): Pt2[] | null {
+  if (!magnet.counterboreEnabled) return null;
+  const dia = magnet.counterboreDiameter ?? 8.6;
+  if (dia <= 0.5) return null;
+  return circlePolygon(magnet.x, magnet.y, dia / 2, 40);
+}
+
 export interface PolyGroup {
   polys: Pt2[][];
   /**
@@ -771,12 +781,53 @@ export function polygonsToSvgPath(polys: Pt2[][]): string {
     .join(' ');
 }
 
+export interface MagnetSteppedDepths {
+  counterboreEnabled: boolean;
+  counterboreDepth: number; // mm (0 si désactivé)
+  recessDepth: number;      // mm (profondeur supplémentaire de l'encoche aimant au fond du lamage)
+  totalDepth: number;       // mm (profondeur maximale usinée depuis z = 0)
+}
+
 /**
- * Profondeur réellement usinée au dos de la plaque pour la poche d'aimant (mm).
- * Correspond à l'épaisseur de l'aimant (+ éventuel jeu de profondeur optionnel).
+ * Calcule les profondeurs d'usinage d'une poche d'aimant (mode simple ou poche étagée avec lamage).
  */
-export function getMagnetPocketDepth(mag: { depth: number; depthClearance: number }): number {
-  return Math.max(0.1, mag.depth + mag.depthClearance);
+export function getMagnetSteppedDepths(mag: {
+  depth: number;
+  depthClearance: number;
+  counterboreEnabled?: boolean;
+  counterboreDepth?: number;
+  magnetRecessDepth?: number;
+}): MagnetSteppedDepths {
+  if (mag.counterboreEnabled) {
+    const counterboreDepth = Math.max(0.1, mag.counterboreDepth ?? 1.1);
+    const recessDepth = Math.max(0, mag.magnetRecessDepth ?? 0.25);
+    return {
+      counterboreEnabled: true,
+      counterboreDepth,
+      recessDepth,
+      totalDepth: counterboreDepth + recessDepth,
+    };
+  }
+  const totalDepth = Math.max(0.1, mag.depth + mag.depthClearance);
+  return {
+    counterboreEnabled: false,
+    counterboreDepth: 0,
+    recessDepth: totalDepth,
+    totalDepth,
+  };
+}
+
+/**
+ * Profondeur totale maximale usinée au dos de la plaque pour la poche d'aimant (mm).
+ */
+export function getMagnetPocketDepth(mag: {
+  depth: number;
+  depthClearance: number;
+  counterboreEnabled?: boolean;
+  counterboreDepth?: number;
+  magnetRecessDepth?: number;
+}): number {
+  return getMagnetSteppedDepths(mag).totalDepth;
 }
 
 export interface MagnetDiagnostic {
@@ -817,10 +868,13 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
 
     const pocketDepth = getMagnetPocketDepth(mag);
     const remainingWall = Number((plate.thickness - pocketDepth).toFixed(2));
-    const magRadius =
+    const innerRadius =
       mag.shape === 'circle'
         ? (mag.diameter + mag.xyClearance) / 2
         : Math.hypot(mag.width + mag.xyClearance, mag.height + mag.xyClearance) / 2;
+    const magRadius = mag.counterboreEnabled
+      ? Math.max(innerRadius, (mag.counterboreDiameter ?? 8.6) / 2)
+      : innerRadius;
 
     if (remainingWall <= 0.05) {
       severity = 'error';
@@ -908,6 +962,10 @@ export function generateAutoMagnets(project: FaceplateProject): MagnetPocket[] {
     depth: magnetDefaults.depth,
     xyClearance: magnetDefaults.xyClearance,
     depthClearance: magnetDefaults.depthClearance,
+    counterboreEnabled: magnetDefaults.counterboreEnabled,
+    counterboreDiameter: magnetDefaults.counterboreDiameter,
+    counterboreDepth: magnetDefaults.counterboreDepth,
+    magnetRecessDepth: magnetDefaults.magnetRecessDepth,
   }));
 
   // Filtrer uniquement ceux qui ne rentrent pas en collision directe avec un trou existant

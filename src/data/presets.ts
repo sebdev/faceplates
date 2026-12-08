@@ -101,7 +101,11 @@ export const DEFAULT_FILAMENTS: Filament[] = [
   { id: 'fil-cyan', name: 'PLA Cyan Instrument', color: '#38bdf8' },
 ];
 
-/** Aimants Ø 3 mm × 1 mm d'épaisseur par défaut (jeu XY +0.35 mm, jeu prof. +0.20 mm) */
+/**
+ * Aimants Ø 3 mm × 1 mm + lamage collerette Switchology par défaut :
+ * - Lamage extérieur Ø 8.6 × 1.1 mm pour avaler la couronne de vis Ø 8 × 1 mm du panel
+ * - Encoche centrale Ø 3.35 × 0.25 mm au fond du lamage pour centrer l'aimant sur la vis
+ */
 export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   shape: 'circle',
   diameter: 3.0,
@@ -111,6 +115,10 @@ export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   xyClearance: 0.35,
   depthClearance: 0.2,
   edgeOffset: 4.5,
+  counterboreEnabled: true,
+  counterboreDiameter: 8.6,
+  counterboreDepth: 1.1,
+  magnetRecessDepth: 0.25,
 };
 
 /** Profondeur / hauteur de marquage par défaut selon le mode (mm) */

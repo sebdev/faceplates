@@ -177,7 +177,12 @@ export interface MagnetPocket {
   height: number;   // mm (pour rect)
   depth: number;    // mm (épaisseur aimant)
   xyClearance: number;    // mm (jeu radial/diamètre pour press-fit)
-  depthClearance: number; // mm (jeu en profondeur)
+  depthClearance: number; // mm (jeu en profondeur en mode poche simple)
+  // Lamage extérieur (dégagement collerette de vis Switchology Ø 8×1 mm)
+  counterboreEnabled?: boolean;
+  counterboreDiameter?: number; // mm (ex: 8.6)
+  counterboreDepth?: number;    // mm (ex: 1.1)
+  magnetRecessDepth?: number;   // mm — encoche de centrage aimant au fond du lamage (ex: 0.25)
 }
 
 export interface MagnetDefaults {
@@ -189,6 +194,10 @@ export interface MagnetDefaults {
   xyClearance: number;
   depthClearance: number;
   edgeOffset: number; // distance du centre au bord pour placement auto
+  counterboreEnabled?: boolean;
+  counterboreDiameter?: number;
+  counterboreDepth?: number;
+  magnetRecessDepth?: number;
 }
 
 export interface FaceplateProject {

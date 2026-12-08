@@ -1,6 +1,7 @@
 import { FaceplateProject } from '../types/project';
 import { preloadAllFonts, Pt2 } from './fontEngine';
 import {
+  getMagnetCounterborePolygon,
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
   graphicToPolygons2D,
@@ -40,12 +41,22 @@ export async function buildSvg1To1(project: FaceplateProject): Promise<string> {
     .join('\n');
 
   const magnetPaths = magnets
-    .map((mag) => polygonsToSvgPath([getMagnetPocketPolygon(mag)]))
-    .filter(Boolean)
-    .map(
-      (d) =>
-        `    <path d="${d}" fill="none" stroke="#0ea5e9" stroke-width="0.15" stroke-dasharray="1 0.8" />`
-    )
+    .flatMap((mag) => {
+      const out: string[] = [];
+      const cb = getMagnetCounterborePolygon(mag);
+      if (cb) {
+        out.push(
+          `    <path d="${polygonsToSvgPath([cb])}" fill="none" stroke="#6366f1" stroke-width="0.15" stroke-dasharray="1.4 0.8" />`
+        );
+      }
+      const d = polygonsToSvgPath([getMagnetPocketPolygon(mag)]);
+      if (d) {
+        out.push(
+          `    <path d="${d}" fill="none" stroke="#0ea5e9" stroke-width="0.15" stroke-dasharray="1 0.8" />`
+        );
+      }
+      return out;
+    })
     .join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -122,8 +133,12 @@ export async function buildDxf(project: FaceplateProject): Promise<string> {
     }
   }
 
-  // Poches aimants au dos
+  // Poches aimants au dos (+ lamages collerette)
   for (const mag of magnets) {
+    const cb = getMagnetCounterborePolygon(mag);
+    if (cb) {
+      entities.push(dxfPolyline(cb, 'MAGNETS_BACK', H));
+    }
     entities.push(dxfPolyline(getMagnetPocketPolygon(mag), 'MAGNETS_BACK', H));
   }
 

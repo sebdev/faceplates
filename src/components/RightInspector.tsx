@@ -1214,7 +1214,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <input
                 type="number"
                 step="0.1"
-                min="0.5"
+                min="0.2"
                 className="input"
                 value={selectedMagnet.depth}
                 onChange={(e) =>
@@ -1223,6 +1223,75 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               />
             </div>
           </div>
+
+          <label className="checkbox-row" style={{ marginTop: 8 }}>
+            <input
+              type="checkbox"
+              checked={!!selectedMagnet.counterboreEnabled}
+              onChange={(e) =>
+                store.updateMagnet(selectedMagnet.id, {
+                  counterboreEnabled: e.target.checked,
+                  counterboreDiameter: selectedMagnet.counterboreDiameter ?? 8.6,
+                  counterboreDepth: selectedMagnet.counterboreDepth ?? 1.1,
+                  magnetRecessDepth: selectedMagnet.magnetRecessDepth ?? 0.25,
+                })
+              }
+            />
+            <span>Lamage collerette (poche étagée)</span>
+          </label>
+
+          {selectedMagnet.counterboreEnabled && (
+            <div className="field-grid" style={{ marginTop: 6 }}>
+              <div className="field">
+                <label>Ø Lamage (mm)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="4"
+                  max="14"
+                  className="input"
+                  value={selectedMagnet.counterboreDiameter ?? 8.6}
+                  onChange={(e) =>
+                    store.updateMagnet(selectedMagnet.id, {
+                      counterboreDiameter: Number(e.target.value),
+                    })
+                  }
+                />
+              </div>
+              <div className="field">
+                <label>Prof. Lamage (mm)</label>
+                <input
+                  type="number"
+                  step="0.05"
+                  min="0.2"
+                  max="3"
+                  className="input"
+                  value={selectedMagnet.counterboreDepth ?? 1.1}
+                  onChange={(e) =>
+                    store.updateMagnet(selectedMagnet.id, {
+                      counterboreDepth: Number(e.target.value),
+                    })
+                  }
+                />
+              </div>
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
+                <label>Encoche aimant au fond (mm)</label>
+                <input
+                  type="number"
+                  step="0.05"
+                  min="0"
+                  max="1.5"
+                  className="input"
+                  value={selectedMagnet.magnetRecessDepth ?? 0.25}
+                  onChange={(e) =>
+                    store.updateMagnet(selectedMagnet.id, {
+                      magnetRecessDepth: Number(e.target.value),
+                    })
+                  }
+                />
+              </div>
+            </div>
+          )}
 
           {(() => {
             const diag = magnetDiagnostics.find((d) => d.magnetId === selectedMagnet.id);
