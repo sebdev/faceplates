@@ -651,8 +651,8 @@ export const ModuleHardwareBody: React.FC<ModuleHardwareBodyProps> = ({
 export const ModuleThumbnail: React.FC<{ moduleId: string }> = ({ moduleId }) => {
   const prefix = `thumb-${moduleId}`;
   const def = getModuleDef(moduleId);
-  const tw = def.colSpan * 34;
-  const th = def.rowSpan * 34;
+  const tw = def.colSpan * 35.5;
+  const th = def.rowSpan * 35.5;
   const maxDim = Math.max(tw, th) + 4;
   return (
     <svg

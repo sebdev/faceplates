@@ -21,7 +21,7 @@ export const PLATE_PRESETS: PlatePreset[] = [
   {
     id: 'switchology-3x5',
     name: 'Switchology Base 3×5',
-    description: '178 × 107 mm (7" × 4.2") — 15 emplacements modulaires',
+    description: '178 × 107 mm (7" × 4.2") — 15 emplacements de 35.5 × 35.5 mm',
     config: {
       presetId: 'switchology-3x5',
       width: 178,
@@ -32,17 +32,17 @@ export const PLATE_PRESETS: PlatePreset[] = [
       gridEnabled: true,
       cols: 5,
       rows: 3,
-      cellWidth: 34,
-      cellHeight: 34,
+      cellWidth: 35.5,
+      cellHeight: 35.5,
     },
   },
   {
     id: 'switchology-3x6',
     name: 'Switchology Étendu 3×6',
-    description: '212 × 107 mm — 18 emplacements modulaires',
+    description: '213.5 × 107 mm — 18 emplacements de 35.5 × 35.5 mm',
     config: {
       presetId: 'switchology-3x6',
-      width: 212,
+      width: 213.5,
       height: 107,
       thickness: 2.2,
       cornerRadius: 4,
@@ -50,26 +50,26 @@ export const PLATE_PRESETS: PlatePreset[] = [
       gridEnabled: true,
       cols: 6,
       rows: 3,
-      cellWidth: 34,
-      cellHeight: 34,
+      cellWidth: 35.5,
+      cellHeight: 35.5,
     },
   },
   {
     id: 'compact-2x4',
     name: 'Compact 2×4',
-    description: '144 × 74 mm — 8 emplacements modulaires',
+    description: '142.5 × 71.5 mm — 8 emplacements de 35.5 × 35.5 mm',
     config: {
       presetId: 'compact-2x4',
-      width: 144,
-      height: 74,
+      width: 142.5,
+      height: 71.5,
       thickness: 2.2,
       cornerRadius: 4,
       bevelSize: 0.4,
       gridEnabled: true,
       cols: 4,
       rows: 2,
-      cellWidth: 34,
-      cellHeight: 34,
+      cellWidth: 35.5,
+      cellHeight: 35.5,
     },
   },
   {
@@ -86,8 +86,8 @@ export const PLATE_PRESETS: PlatePreset[] = [
       gridEnabled: false,
       cols: 4,
       rows: 3,
-      cellWidth: 34,
-      cellHeight: 34,
+      cellWidth: 35.5,
+      cellHeight: 35.5,
     },
   },
 ];
@@ -100,15 +100,15 @@ export const DEFAULT_FILAMENTS: Filament[] = [
   { id: 'fil-cyan', name: 'PLA Cyan Instrument', color: '#38bdf8' },
 ];
 
-/** Aimants Ø 3 mm × 1 mm d'épaisseur par défaut (spécifiés par l'utilisateur) */
+/** Aimants Ø 3 mm × 1 mm d'épaisseur par défaut (jeu XY +0.35 mm adapté au retrait FDM sur petits alésages) */
 export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   shape: 'circle',
   diameter: 3.0,
   width: 6.0,
   height: 3.0,
   depth: 1.0,
-  xyClearance: 0.15,
-  depthClearance: 0.15,
+  xyClearance: 0.35,
+  depthClearance: 0.2,
   edgeOffset: 4.5,
 };
 
@@ -123,8 +123,8 @@ function makeBasePlate(): PlateConfig {
     gridEnabled: true,
     cols: 5,
     rows: 3,
-    cellWidth: 34,
-    cellHeight: 34,
+    cellWidth: 35.5,
+    cellHeight: 35.5,
     printTolerance: 0.2,
     baseFilamentId: 'fil-base',
     markingMode: 'inlay',

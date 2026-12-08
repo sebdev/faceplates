@@ -17,6 +17,7 @@ import { PLATE_PRESETS } from '../data/presets';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab, GraphicElement } from '../types/project';
 import { ModuleThumbnail } from './ModuleHardwareSvg';
+import { NumberInput } from './NumberInput';
 
 interface LeftSidebarProps {
   store: ProjectStore;
@@ -164,54 +165,42 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           <div className="field-grid">
             <div className="field">
               <label>Largeur (mm)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="30"
-                max="400"
-                className="input"
+              <NumberInput
+                step={0.5}
+                min={30}
+                max={400}
                 value={plate.width}
-                onChange={(e) => store.updatePlate({ width: Math.max(30, Number(e.target.value)) })}
+                onChange={(v) => store.updatePlate({ width: v })}
               />
             </div>
             <div className="field">
               <label>Hauteur (mm)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="30"
-                max="300"
-                className="input"
+              <NumberInput
+                step={0.5}
+                min={30}
+                max={300}
                 value={plate.height}
-                onChange={(e) => store.updatePlate({ height: Math.max(30, Number(e.target.value)) })}
+                onChange={(v) => store.updatePlate({ height: v })}
               />
             </div>
             <div className="field">
               <label>Épaisseur (mm)</label>
-              <input
-                type="number"
-                step="0.1"
-                min="1"
-                max="8"
-                className="input"
+              <NumberInput
+                step={0.1}
+                min={1}
+                max={8}
                 value={plate.thickness}
-                onChange={(e) =>
-                  store.updatePlate({ thickness: Math.max(1, Number(e.target.value)) })
-                }
+                onChange={(v) => store.updatePlate({ thickness: v })}
               />
             </div>
             <div className="field">
               <label>Coins arrondis</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="20"
-                className="input"
+              <NumberInput
+                step={0.5}
+                min={0}
+                max={20}
                 value={plate.cornerRadius}
-                onChange={(e) =>
-                  store.updatePlate({ cornerRadius: Math.max(0, Number(e.target.value)) })
-                }
+                onChange={(v) => store.updatePlate({ cornerRadius: v })}
               />
             </div>
           </div>
@@ -229,52 +218,42 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <div className="field-grid" style={{ marginTop: 6 }}>
               <div className="field">
                 <label>Colonnes</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  className="input"
+                <NumberInput
+                  step={1}
+                  min={1}
+                  max={10}
                   value={plate.cols}
-                  onChange={(e) => store.updatePlate({ cols: Math.max(1, Number(e.target.value)) })}
+                  onChange={(v) => store.updatePlate({ cols: Math.round(v) })}
                 />
               </div>
               <div className="field">
                 <label>Lignes</label>
-                <input
-                  type="number"
-                  min="1"
-                  max="8"
-                  className="input"
+                <NumberInput
+                  step={1}
+                  min={1}
+                  max={8}
                   value={plate.rows}
-                  onChange={(e) => store.updatePlate({ rows: Math.max(1, Number(e.target.value)) })}
+                  onChange={(v) => store.updatePlate({ rows: Math.round(v) })}
                 />
               </div>
               <div className="field">
                 <label>Pas X (mm)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="15"
-                  max="60"
-                  className="input"
+                <NumberInput
+                  step={0.1}
+                  min={15}
+                  max={60}
                   value={plate.cellWidth}
-                  onChange={(e) =>
-                    store.updatePlate({ cellWidth: Math.max(15, Number(e.target.value)) })
-                  }
+                  onChange={(v) => store.updatePlate({ cellWidth: v })}
                 />
               </div>
               <div className="field">
                 <label>Pas Y (mm)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="15"
-                  max="60"
-                  className="input"
+                <NumberInput
+                  step={0.1}
+                  min={15}
+                  max={60}
                   value={plate.cellHeight}
-                  onChange={(e) =>
-                    store.updatePlate({ cellHeight: Math.max(15, Number(e.target.value)) })
-                  }
+                  onChange={(v) => store.updatePlate({ cellHeight: v })}
                 />
               </div>
             </div>
@@ -544,30 +523,22 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <div className="field-grid">
               <div className="field">
                 <label>Diamètre (mm)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="2"
-                  max="15"
-                  className="input"
+                <NumberInput
+                  step={0.1}
+                  min={2}
+                  max={15}
                   value={magnetDefaults.diameter}
-                  onChange={(e) =>
-                    store.updateMagnetDefaults({ diameter: Number(e.target.value) }, true)
-                  }
+                  onChange={(v) => store.updateMagnetDefaults({ diameter: v }, true)}
                 />
               </div>
               <div className="field">
                 <label>Épaisseur (mm)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.5"
-                  max="5"
-                  className="input"
+                <NumberInput
+                  step={0.1}
+                  min={0.5}
+                  max={5}
                   value={magnetDefaults.depth}
-                  onChange={(e) =>
-                    store.updateMagnetDefaults({ depth: Number(e.target.value) }, true)
-                  }
+                  onChange={(v) => store.updateMagnetDefaults({ depth: v }, true)}
                 />
               </div>
             </div>
@@ -575,44 +546,32 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <div className="field-grid">
               <div className="field">
                 <label>Largeur (mm)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="2"
-                  max="25"
-                  className="input"
+                <NumberInput
+                  step={0.1}
+                  min={2}
+                  max={25}
                   value={magnetDefaults.width}
-                  onChange={(e) =>
-                    store.updateMagnetDefaults({ width: Number(e.target.value) }, true)
-                  }
+                  onChange={(v) => store.updateMagnetDefaults({ width: v }, true)}
                 />
               </div>
               <div className="field">
                 <label>Hauteur (mm)</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="2"
-                  max="25"
-                  className="input"
+                <NumberInput
+                  step={0.1}
+                  min={2}
+                  max={25}
                   value={magnetDefaults.height}
-                  onChange={(e) =>
-                    store.updateMagnetDefaults({ height: Number(e.target.value) }, true)
-                  }
+                  onChange={(v) => store.updateMagnetDefaults({ height: v }, true)}
                 />
               </div>
               <div className="field">
                 <label>Épaisseur (mm)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.5"
-                  max="5"
-                  className="input"
+                <NumberInput
+                  step={0.1}
+                  min={0.5}
+                  max={5}
                   value={magnetDefaults.depth}
-                  onChange={(e) =>
-                    store.updateMagnetDefaults({ depth: Number(e.target.value) }, true)
-                  }
+                  onChange={(v) => store.updateMagnetDefaults({ depth: v }, true)}
                 />
               </div>
             </div>
@@ -621,30 +580,22 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           <div className="field-grid" style={{ marginTop: 6 }}>
             <div className="field">
               <label>Jeu XY (+mm)</label>
-              <input
-                type="number"
-                step="0.05"
-                min="0"
-                max="0.6"
-                className="input"
+              <NumberInput
+                step={0.05}
+                min={0}
+                max={1.2}
                 value={magnetDefaults.xyClearance}
-                onChange={(e) =>
-                  store.updateMagnetDefaults({ xyClearance: Number(e.target.value) }, true)
-                }
+                onChange={(v) => store.updateMagnetDefaults({ xyClearance: v }, true)}
               />
             </div>
             <div className="field">
               <label>Jeu Prof. (+mm)</label>
-              <input
-                type="number"
-                step="0.05"
-                min="0"
-                max="0.6"
-                className="input"
+              <NumberInput
+                step={0.05}
+                min={0}
+                max={0.8}
                 value={magnetDefaults.depthClearance}
-                onChange={(e) =>
-                  store.updateMagnetDefaults({ depthClearance: Number(e.target.value) }, true)
-                }
+                onChange={(v) => store.updateMagnetDefaults({ depthClearance: v }, true)}
               />
             </div>
           </div>
