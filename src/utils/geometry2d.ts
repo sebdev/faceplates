@@ -79,6 +79,160 @@ export function isGridCellOccupied(
 }
 
 /**
+ * Retourne le module verrouillé sur la grille occupant la cellule (col, row), s'il existe.
+ */
+export function findGridModuleAtCell(
+  modules: PlacedModule[],
+  col: number,
+  row: number,
+  excludeId?: string
+): PlacedModule | null {
+  return (
+    modules.find((m) => {
+      if (!m.gridLocked || m.id === excludeId) return false;
+      const { colSpan, rowSpan } = getModuleSpan(m.moduleId, m.rotation);
+      return col >= m.col && col < m.col + colSpan && row >= m.row && row < m.row + rowSpan;
+    }) ?? null
+  );
+}
+
+export type GridDropPlan =
+  | { kind: 'none' }
+  | {
+      kind: 'move';
+      draggedId: string;
+      destCol: number;
+      destRow: number;
+      colSpan: number;
+      rowSpan: number;
+    }
+  | {
+      kind: 'swap';
+      draggedId: string;
+      otherId: string;
+      draggedDestCol: number;
+      draggedDestRow: number;
+      draggedColSpan: number;
+      draggedRowSpan: number;
+      otherDestCol: number;
+      otherDestRow: number;
+      otherColSpan: number;
+      otherRowSpan: number;
+    }
+  | {
+      kind: 'invalid';
+      destCol: number;
+      destRow: number;
+      colSpan: number;
+      rowSpan: number;
+    };
+
+/**
+ * Calcule le résultat d'un glisser-déposer d'un module sur la grille :
+ * - déplacement si l'emplacement cible est libre,
+ * - échange (swap) si on relâche sur un autre module (avec vérification d'absence de collision),
+ * - 'invalid' si l'opération provoquerait un chevauchement avec un 3e module.
+ */
+export function computeGridDropPlan(
+  plate: PlateConfig,
+  modules: PlacedModule[],
+  draggedId: string,
+  cursorCol: number,
+  cursorRow: number
+): GridDropPlan {
+  const dragged = modules.find((m) => m.id === draggedId);
+  if (!dragged || !dragged.gridLocked) return { kind: 'none' };
+
+  const dSpan = getModuleSpan(dragged.moduleId, dragged.rotation);
+  const clampedCursorCol = Math.max(0, Math.min(plate.cols - 1, cursorCol));
+  const clampedCursorRow = Math.max(0, Math.min(plate.rows - 1, cursorRow));
+
+  // Vérifier si le curseur est directement au-dessus d'un autre module (cas d'échange prioritaire)
+  const hovered = findGridModuleAtCell(modules, clampedCursorCol, clampedCursorRow, draggedId);
+  if (hovered) {
+    const oSpan = getModuleSpan(hovered.moduleId, hovered.rotation);
+    const dDestCol = Math.max(0, Math.min(Math.max(0, plate.cols - dSpan.colSpan), hovered.col));
+    const dDestRow = Math.max(0, Math.min(Math.max(0, plate.rows - dSpan.rowSpan), hovered.row));
+    const oDestCol = Math.max(0, Math.min(Math.max(0, plate.cols - oSpan.colSpan), dragged.col));
+    const oDestRow = Math.max(0, Math.min(Math.max(0, plate.rows - oSpan.rowSpan), dragged.row));
+
+    const dRect = { col: dDestCol, row: dDestRow, colSpan: dSpan.colSpan, rowSpan: dSpan.rowSpan };
+    const oRect = { col: oDestCol, row: oDestRow, colSpan: oSpan.colSpan, rowSpan: oSpan.rowSpan };
+
+    const overlapEachOther = modulesOverlapOnGrid(dRect, oRect);
+    const overlapOthers = modules.some((m) => {
+      if (!m.gridLocked || m.id === draggedId || m.id === hovered.id) return false;
+      const sp = getModuleSpan(m.moduleId, m.rotation);
+      const mRect = { col: m.col, row: m.row, colSpan: sp.colSpan, rowSpan: sp.rowSpan };
+      return modulesOverlapOnGrid(dRect, mRect) || modulesOverlapOnGrid(oRect, mRect);
+    });
+
+    if (!overlapEachOther && !overlapOthers) {
+      return {
+        kind: 'swap',
+        draggedId,
+        otherId: hovered.id,
+        draggedDestCol: dDestCol,
+        draggedDestRow: dDestRow,
+        draggedColSpan: dSpan.colSpan,
+        draggedRowSpan: dSpan.rowSpan,
+        otherDestCol: oDestCol,
+        otherDestRow: oDestRow,
+        otherColSpan: oSpan.colSpan,
+        otherRowSpan: oSpan.rowSpan,
+      };
+    }
+
+    return {
+      kind: 'invalid',
+      destCol: dDestCol,
+      destRow: dDestRow,
+      colSpan: dSpan.colSpan,
+      rowSpan: dSpan.rowSpan,
+    };
+  }
+
+  // Sinon, tentative de déplacement sur la case libre
+  const destCol = Math.max(0, Math.min(Math.max(0, plate.cols - dSpan.colSpan), clampedCursorCol));
+  const destRow = Math.max(0, Math.min(Math.max(0, plate.rows - dSpan.rowSpan), clampedCursorRow));
+
+  if (destCol === dragged.col && destRow === dragged.row) {
+    return { kind: 'none' };
+  }
+
+  const dRect = { col: destCol, row: destRow, colSpan: dSpan.colSpan, rowSpan: dSpan.rowSpan };
+  const overlapping = modules.filter((m) => {
+    if (!m.gridLocked || m.id === draggedId) return false;
+    const sp = getModuleSpan(m.moduleId, m.rotation);
+    return modulesOverlapOnGrid(dRect, {
+      col: m.col,
+      row: m.row,
+      colSpan: sp.colSpan,
+      rowSpan: sp.rowSpan,
+    });
+  });
+
+  if (overlapping.length === 0) {
+    return {
+      kind: 'move',
+      draggedId,
+      destCol,
+      destRow,
+      colSpan: dSpan.colSpan,
+      rowSpan: dSpan.rowSpan,
+    };
+  }
+
+  return {
+    kind: 'invalid',
+    destCol,
+    destRow,
+    colSpan: dSpan.colSpan,
+    rowSpan: dSpan.rowSpan,
+  };
+}
+
+/**
  * Teste si une intersection interne (c, r) de la grille se trouve à l'intérieur d'un module multi-emplacements
  * (dans ce cas, il n'y a ni vis ni aimant à cet endroit).
  */

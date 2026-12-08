@@ -18,6 +18,7 @@ import {
   SelectionItem,
 } from '../types/project';
 import {
+  computeGridDropPlan,
   generateAutoMagnets,
   getGraphicBounds,
   getGridCellCenter,
@@ -649,6 +650,72 @@ export function useProjectStore() {
     setSelectionState((s) => (s?.kind === 'module' ? null : s));
   }, [commit]);
 
+  const moveOrSwapGridModule = useCallback(
+    (draggedId: string, cursorCol: number, cursorRow: number) => {
+      commit((p) => {
+        const plan = computeGridDropPlan(p.plate, p.modules, draggedId, cursorCol, cursorRow);
+        if (plan.kind === 'none' || plan.kind === 'invalid') return p;
+
+        if (plan.kind === 'move') {
+          const center = getGridCellCenter(
+            p.plate,
+            plan.destCol,
+            plan.destRow,
+            plan.colSpan,
+            plan.rowSpan
+          );
+          return {
+            ...p,
+            modules: p.modules.map((m) =>
+              m.id === plan.draggedId
+                ? { ...m, col: plan.destCol, row: plan.destRow, ...center }
+                : m
+            ),
+          };
+        }
+
+        // plan.kind === 'swap'
+        const draggedCenter = getGridCellCenter(
+          p.plate,
+          plan.draggedDestCol,
+          plan.draggedDestRow,
+          plan.draggedColSpan,
+          plan.draggedRowSpan
+        );
+        const otherCenter = getGridCellCenter(
+          p.plate,
+          plan.otherDestCol,
+          plan.otherDestRow,
+          plan.otherColSpan,
+          plan.otherRowSpan
+        );
+        return {
+          ...p,
+          modules: p.modules.map((m) => {
+            if (m.id === plan.draggedId) {
+              return {
+                ...m,
+                col: plan.draggedDestCol,
+                row: plan.draggedDestRow,
+                ...draggedCenter,
+              };
+            }
+            if (m.id === plan.otherId) {
+              return {
+                ...m,
+                col: plan.otherDestCol,
+                row: plan.otherDestRow,
+                ...otherCenter,
+              };
+            }
+            return m;
+          }),
+        };
+      });
+    },
+    [commit]
+  );
+
   const addGraphic = useCallback(
     (el: Omit<GraphicElement, 'id'>) => {
       const newId = uid('gfx');
@@ -1167,6 +1234,7 @@ export function useProjectStore() {
     updateModule,
     removeModule,
     clearModules,
+    moveOrSwapGridModule,
     addGraphic,
     updateGraphic,
     removeGraphic,

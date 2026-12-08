@@ -27,6 +27,7 @@ import {
 } from '../types/project';
 import {
   Bounds2D,
+  computeGridDropPlan,
   getGraphicBounds,
   getGridOrigin,
   getMagnetPocketPolygon,
@@ -104,6 +105,17 @@ type DragState =
       startMmY: number;
       origX: number;
       origY: number;
+    }
+  | {
+      kind: 'drag-grid-module';
+      id: string;
+      startMmX: number;
+      startMmY: number;
+      currMmX: number;
+      currMmY: number;
+      active: boolean; // devient true après 2.5 mm de mouvement (distingue clic et drag)
+      cursorCol: number;
+      cursorRow: number;
     }
   | {
       kind: 'move-magnet';
@@ -363,6 +375,26 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         },
         false
       );
+    } else if (drag.kind === 'drag-grid-module') {
+      const moved = Math.hypot(mm.x - drag.startMmX, mm.y - drag.startMmY);
+      const active = drag.active || moved > 2.5;
+      const { originX: ox, originY: oy } = getGridOrigin(plate);
+      const cursorCol = Math.max(
+        0,
+        Math.min(plate.cols - 1, Math.floor((mm.x - ox) / plate.cellWidth))
+      );
+      const cursorRow = Math.max(
+        0,
+        Math.min(plate.rows - 1, Math.floor((mm.y - oy) / plate.cellHeight))
+      );
+      setDrag({
+        ...drag,
+        currMmX: mm.x,
+        currMmY: mm.y,
+        active,
+        cursorCol,
+        cursorRow,
+      });
     } else if (drag.kind === 'move-magnet') {
       const dx = mm.x - drag.startMmX;
       const dy = mm.y - drag.startMmY;
@@ -375,7 +407,9 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   };
 
   const handleMouseUp = () => {
-    if (drag?.kind === 'marquee') {
+    if (drag?.kind === 'drag-grid-module' && drag.active) {
+      store.moveOrSwapGridModule(drag.id, drag.cursorCol, drag.cursorRow);
+    } else if (drag?.kind === 'marquee') {
       const x1 = Math.min(drag.startMmX, drag.currMmX);
       const x2 = Math.max(drag.startMmX, drag.currMmX);
       const y1 = Math.min(drag.startMmY, drag.currMmY);
@@ -498,24 +532,51 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
       return;
     }
     setSelection({ kind: 'module', id: mod.id });
-    if (activeTab === 'builder' && !mod.gridLocked) {
+    if (activeTab === 'builder' && e.button === 0) {
       const mm = clientToMm(e.clientX, e.clientY);
-      setDrag({
-        kind: 'move-module',
-        id: mod.id,
-        startMmX: mm.x,
-        startMmY: mm.y,
-        origX: mod.x,
-        origY: mod.y,
-      });
+      if (mod.gridLocked && plate.gridEnabled) {
+        setDrag({
+          kind: 'drag-grid-module',
+          id: mod.id,
+          startMmX: mm.x,
+          startMmY: mm.y,
+          currMmX: mm.x,
+          currMmY: mm.y,
+          active: false,
+          cursorCol: mod.col,
+          cursorRow: mod.row,
+        });
+      } else if (!mod.gridLocked) {
+        setDrag({
+          kind: 'move-module',
+          id: mod.id,
+          startMmX: mm.x,
+          startMmY: mm.y,
+          origX: mod.x,
+          origY: mod.y,
+        });
+      }
     }
   };
 
+  const gridDropPlan = useMemo(() => {
+    if (drag?.kind !== 'drag-grid-module' || !drag.active) return null;
+    return computeGridDropPlan(plate, project.modules, drag.id, drag.cursorCol, drag.cursorRow);
+  }, [drag, plate, project.modules]);
+
   const bannerHint =
     activeTab === 'builder'
-      ? activeModuleTool
-        ? `Cliquez sur une case vide pour poser « ${getModuleDef(activeModuleTool).shortName} » • Utilisez ••• sur un module pour le tourner ou le retirer`
-        : 'Sélectionnez un module à gauche puis cliquez sur une case vide de la grille'
+      ? drag?.kind === 'drag-grid-module' && drag.active
+        ? gridDropPlan?.kind === 'swap'
+          ? 'Relâchez pour échanger (⇄) la position des 2 modules'
+          : gridDropPlan?.kind === 'move'
+            ? 'Relâchez pour déplacer le module sur cet emplacement'
+            : gridDropPlan?.kind === 'invalid'
+              ? 'Emplacement bloqué (pas assez de place sans chevaucher un autre module)'
+              : 'Glissez sur une case vide ou sur un autre module pour échanger'
+        : activeModuleTool
+          ? `Cliquez sur une case vide pour poser « ${getModuleDef(activeModuleTool).shortName} » • Glissez un module sur un autre pour échanger`
+          : 'Glissez un module sur un autre pour échanger • Utilisez ••• pour tourner ou retirer'
       : activeTab === 'designer'
         ? pickingModuleTarget
           ? 'Mode cible : cliquez sur un module de la plaque pour le choisir comme référence d’alignement (Échap pour annuler)'
@@ -760,6 +821,8 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         {/* Découpes des modules (toujours présentes sous le hardware ou seules en mode découpes) */}
         {project.modules.map((mod) => {
           const isSelected = selection?.kind === 'module' && selection.id === mod.id;
+          const isBeingDragged =
+            drag?.kind === 'drag-grid-module' && drag.active && drag.id === mod.id;
           const def = getModuleDef(mod.moduleId);
           const polys = getModuleCutoutPolygons(mod, plate.printTolerance);
           const d = polygonsToSvgPath(polys);
@@ -769,7 +832,15 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             <g
               key={mod.id}
               onMouseDown={(e) => startMoveModule(e, mod)}
-              style={{ cursor: activeTab === 'builder' ? 'pointer' : 'default' }}
+              opacity={isBeingDragged ? 0.3 : 1}
+              style={{
+                cursor:
+                  activeTab === 'builder'
+                    ? isBeingDragged
+                      ? 'grabbing'
+                      : 'grab'
+                    : 'default',
+              }}
             >
               {!isControlPanelView && (
                 <path
@@ -841,7 +912,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         )}
 
         {/* Boutons 3 points (menu Rotation CW / Rotation CCW / Retirer) au premier plan en mode 1. Modules */}
-        {activeTab === 'builder' && (
+        {activeTab === 'builder' && !(drag?.kind === 'drag-grid-module' && drag.active) && (
           <g>
             {project.modules.map((mod) => {
               const span = getModuleSpan(mod.moduleId, mod.rotation);
@@ -875,6 +946,122 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             })}
           </g>
         )}
+
+        {/* Prévisualisation en direct du glisser-déposer / échange (swap) de module sur la grille */}
+        {activeTab === 'builder' &&
+          drag?.kind === 'drag-grid-module' &&
+          drag.active &&
+          (() => {
+            const draggedMod = project.modules.find((m) => m.id === drag.id);
+            if (!draggedMod) return null;
+            const def = getModuleDef(draggedMod.moduleId);
+            const tileW = def.colSpan * plate.cellWidth;
+            const tileH = def.rowSpan * plate.cellHeight;
+            const ghostX = draggedMod.x + (drag.currMmX - drag.startMmX);
+            const ghostY = draggedMod.y + (drag.currMmY - drag.startMmY);
+
+            return (
+              <g pointerEvents="none">
+                {gridDropPlan?.kind === 'move' && (
+                  <rect
+                    x={originX + gridDropPlan.destCol * plate.cellWidth + 0.6}
+                    y={originY + gridDropPlan.destRow * plate.cellHeight + 0.6}
+                    width={gridDropPlan.colSpan * plate.cellWidth - 1.2}
+                    height={gridDropPlan.rowSpan * plate.cellHeight - 1.2}
+                    rx={2.2}
+                    fill="rgba(34, 197, 94, 0.16)"
+                    stroke="#22c55e"
+                    strokeWidth={0.9}
+                    strokeDasharray="2.4 1.4"
+                  />
+                )}
+
+                {gridDropPlan?.kind === 'swap' && (
+                  <>
+                    {/* Destination du module déplacé (sur l'autre module) */}
+                    <rect
+                      x={originX + gridDropPlan.draggedDestCol * plate.cellWidth + 0.6}
+                      y={originY + gridDropPlan.draggedDestRow * plate.cellHeight + 0.6}
+                      width={gridDropPlan.draggedColSpan * plate.cellWidth - 1.2}
+                      height={gridDropPlan.draggedRowSpan * plate.cellHeight - 1.2}
+                      rx={2.2}
+                      fill="rgba(245, 158, 11, 0.22)"
+                      stroke="#f59e0b"
+                      strokeWidth={1.0}
+                    />
+                    {/* Destination de l'autre module (sur la place libérée) */}
+                    <rect
+                      x={originX + gridDropPlan.otherDestCol * plate.cellWidth + 0.6}
+                      y={originY + gridDropPlan.otherDestRow * plate.cellHeight + 0.6}
+                      width={gridDropPlan.otherColSpan * plate.cellWidth - 1.2}
+                      height={gridDropPlan.otherRowSpan * plate.cellHeight - 1.2}
+                      rx={2.2}
+                      fill="rgba(245, 158, 11, 0.14)"
+                      stroke="#f59e0b"
+                      strokeWidth={0.8}
+                      strokeDasharray="2.2 1.4"
+                    />
+                    {/* Badge échange ⇄ */}
+                    <g
+                      transform={`translate(${
+                        originX +
+                        (gridDropPlan.draggedDestCol + gridDropPlan.draggedColSpan / 2) *
+                          plate.cellWidth
+                      } ${
+                        originY +
+                        (gridDropPlan.draggedDestRow + gridDropPlan.draggedRowSpan / 2) *
+                          plate.cellHeight
+                      })`}
+                    >
+                      <circle cx={0} cy={0} r={4.8} fill="#f59e0b" stroke="#1c1204" strokeWidth={0.5} />
+                      <text
+                        x={0}
+                        y={1.6}
+                        textAnchor="middle"
+                        fill="#1c1204"
+                        fontSize="5.2"
+                        fontWeight="700"
+                      >
+                        ⇄
+                      </text>
+                    </g>
+                  </>
+                )}
+
+                {gridDropPlan?.kind === 'invalid' && (
+                  <rect
+                    x={originX + gridDropPlan.destCol * plate.cellWidth + 0.6}
+                    y={originY + gridDropPlan.destRow * plate.cellHeight + 0.6}
+                    width={gridDropPlan.colSpan * plate.cellWidth - 1.2}
+                    height={gridDropPlan.rowSpan * plate.cellHeight - 1.2}
+                    rx={2.2}
+                    fill="rgba(239, 68, 68, 0.2)"
+                    stroke="#ef4444"
+                    strokeWidth={0.9}
+                    strokeDasharray="2 1.4"
+                  />
+                )}
+
+                {/* Fantôme flottant du module sous le curseur */}
+                <g
+                  transform={`translate(${ghostX} ${ghostY}) rotate(${draggedMod.rotation})`}
+                  opacity={0.78}
+                >
+                  <ModuleHardwareBody
+                    moduleId={draggedMod.moduleId}
+                    idPrefix="hw"
+                    showTileBacking={true}
+                    backlit={showBacklight}
+                    tileWidth={tileW}
+                    tileHeight={tileH}
+                    customShape={draggedMod.customShape}
+                    customWidth={draggedMod.customWidth}
+                    customHeight={draggedMod.customHeight}
+                  />
+                </g>
+              </g>
+            );
+          })()}
 
         {/* Éléments graphiques 2D vectorisés (faceplate) */}
         {shouldShowGraphics && renderedGraphics.map(({ el, groups, color }) => {
