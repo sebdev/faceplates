@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Canvas2D } from './components/Canvas2D';
 import { ExportModal } from './components/ExportModal';
 import { LeftSidebar } from './components/LeftSidebar';
+import { LibraryModal } from './components/LibraryModal';
 import { Preview3D } from './components/Preview3D';
 import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
@@ -14,6 +15,7 @@ export const App: React.FC = () => {
   const store = useProjectStore();
   const [activeTab, setActiveTab] = useState<AppTab>('builder');
   const [activeModuleTool, setActiveModuleTool] = useState<string | null>('large-toggle');
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [referenceModuleId, setReferenceModuleId] = useState<string | null>(null);
@@ -97,6 +99,7 @@ export const App: React.FC = () => {
         store={store}
         activeTab={activeTab}
         onTabChange={setActiveTab}
+        onOpenLibrary={() => setLibraryOpen(true)}
         onOpenExport={() => setExportOpen(true)}
         magnetErrorCount={magnetErrorCount}
       />
@@ -136,6 +139,10 @@ export const App: React.FC = () => {
           onTogglePickModuleTarget={() => setPickingModuleTarget((v) => !v)}
         />
       </main>
+
+      {libraryOpen && (
+        <LibraryModal store={store} onClose={() => setLibraryOpen(false)} />
+      )}
 
       {exportOpen && (
         <ExportModal

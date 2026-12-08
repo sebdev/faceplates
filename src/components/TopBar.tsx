@@ -5,21 +5,22 @@ import {
   Download,
   FolderOpen,
   Grid3X3,
-  Layers,
+  Library,
   Magnet,
   PenTool,
   Redo2,
   Save,
   Undo2,
 } from 'lucide-react';
-import { PROJECT_TEMPLATES } from '../data/presets';
 import { ProjectStore } from '../store/useProjectStore';
-import { AppTab, FaceplateProject } from '../types/project';
+import { AppTab } from '../types/project';
+import { downloadLibraryJsonFile } from './LibraryModal';
 
 interface TopBarProps {
   store: ProjectStore;
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
+  onOpenLibrary: () => void;
   onOpenExport: () => void;
   magnetErrorCount: number;
 }
@@ -28,22 +29,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   store,
   activeTab,
   onTabChange,
+  onOpenLibrary,
   onOpenExport,
   magnetErrorCount,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleSaveJson = () => {
-    const blob = new Blob([JSON.stringify(store.project, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${store.project.name.replace(/[^a-z0-9-_]+/gi, '_').toLowerCase()}.faceplate.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   const handleLoadJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -51,11 +41,10 @@ export const TopBar: React.FC<TopBarProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as FaceplateProject;
-        if (parsed && parsed.plate && Array.isArray(parsed.modules)) {
-          store.loadProject(parsed);
-        } else {
-          alert('Fichier projet invalide.');
+        const parsed = JSON.parse(String(reader.result));
+        const res = store.importLibraryJson(parsed, 'merge');
+        if (res.error) {
+          alert(res.error);
         }
       } catch {
         alert('Impossible de lire le fichier JSON.');
@@ -75,33 +64,21 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span>Faceplate Studio 3D</span>
         </div>
 
+        <button
+          className="btn"
+          onClick={onOpenLibrary}
+          title="Ouvrir la bibliothèque de projets (tous sauvegardés dans un seul JSON)"
+        >
+          <Library size={14} color="#38bdf8" />
+          Bibliothèque ({store.library.entries.length})
+        </button>
+
         <input
           className="project-name-input"
           value={store.project.name}
           onChange={(e) => store.setProjectName(e.target.value)}
-          title="Nom du projet"
+          title="Renommer le projet actif"
         />
-
-        <select
-          className="select"
-          style={{ width: 170 }}
-          value=""
-          onChange={(e) => {
-            const tpl = PROJECT_TEMPLATES.find((t) => t.id === e.target.value);
-            if (tpl && window.confirm(`Charger le modèle « ${tpl.name} » ?`)) {
-              store.loadProject(tpl.create());
-            }
-          }}
-        >
-          <option value="" disabled>
-            Modèles prêts...
-          </option>
-          {PROJECT_TEMPLATES.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
       </div>
 
       <nav className="topbar-center">
@@ -168,13 +145,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           <Redo2 size={14} />
         </button>
 
-        <button className="btn btn-icon" onClick={handleSaveJson} title="Sauvegarder projet (.json)">
+        <button
+          className="btn btn-icon"
+          onClick={() => downloadLibraryJsonFile(store)}
+          title="Sauvegarder toute la bibliothèque (1 seul fichier faceplates-library.json)"
+        >
           <Save size={14} />
         </button>
         <button
           className="btn btn-icon"
           onClick={() => fileInputRef.current?.click()}
-          title="Ouvrir projet (.json)"
+          title="Importer une bibliothèque ou un projet (.json)"
         >
           <FolderOpen size={14} />
         </button>

@@ -202,6 +202,18 @@ export interface FaceplateProject {
   magnetDefaults: MagnetDefaults;
 }
 
+export interface LibraryEntry {
+  id: string;
+  updatedAt: string;
+  project: FaceplateProject;
+}
+
+export interface ProjectLibrary {
+  version: number;
+  activeId: string;
+  entries: LibraryEntry[];
+}
+
 export type SelectionItem =
   | { kind: 'module'; id: string }
   | { kind: 'graphic'; id: string }

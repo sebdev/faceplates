@@ -1,13 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
-import { createFA18Preset, PLATE_PRESETS } from '../data/presets';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  createEmptyProject,
+  createFA18Preset,
+  createStarCitizenPreset,
+  PLATE_PRESETS,
+} from '../data/presets';
 import {
   FaceplateProject,
   Filament,
   GraphicElement,
+  LibraryEntry,
   MagnetDefaults,
   MagnetPocket,
   PlacedModule,
   PlateConfig,
+  ProjectLibrary,
   SelectionItem,
 } from '../types/project';
 import {
@@ -19,8 +26,13 @@ import {
   modulesOverlapOnGrid,
 } from '../utils/geometry2d';
 
-const STORAGE_KEY = 'faceplate_studio_project_v1';
+const LEGACY_STORAGE_KEY = 'faceplate_studio_project_v1';
+const LIBRARY_STORAGE_KEY = 'faceplate_studio_library_v1';
 const MAX_HISTORY = 50;
+
+function uid(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 function normalizeGridModules(project: FaceplateProject): FaceplateProject {
   const { plate } = project;
@@ -35,31 +47,109 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
   return { ...project, modules };
 }
 
-function loadInitialProject(): FaceplateProject {
+function deepClone<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj)) as T;
+}
+
+function loadInitialLibrary(): ProjectLibrary {
+  const now = new Date().toISOString();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as FaceplateProject;
-      if (parsed && parsed.plate && Array.isArray(parsed.modules)) {
-        return normalizeGridModules(parsed);
+    const rawLib = localStorage.getItem(LIBRARY_STORAGE_KEY);
+    if (rawLib) {
+      const parsed = JSON.parse(rawLib) as ProjectLibrary;
+      if (parsed && Array.isArray(parsed.entries) && parsed.entries.length > 0) {
+        const entries = parsed.entries
+          .filter((e) => e && e.project && e.project.plate && Array.isArray(e.project.modules))
+          .map((e) => ({
+            id: e.id || uid('proj'),
+            updatedAt: e.updatedAt || now,
+            project: normalizeGridModules(e.project),
+          }));
+        if (entries.length > 0) {
+          const activeId = entries.some((e) => e.id === parsed.activeId)
+            ? parsed.activeId
+            : entries[0].id;
+          return { version: 1, activeId, entries };
+        }
       }
     }
   } catch {
-    // ignore corrupted local storage
+    // ignore corrupted library storage
   }
-  return createFA18Preset();
-}
 
-function uid(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  // Migration transparente depuis l'ancien stockage mono-projet
+  const entries: LibraryEntry[] = [];
+  try {
+    const rawLegacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (rawLegacy) {
+      const legacyProj = JSON.parse(rawLegacy) as FaceplateProject;
+      if (legacyProj && legacyProj.plate && Array.isArray(legacyProj.modules)) {
+        entries.push({
+          id: uid('proj'),
+          updatedAt: now,
+          project: normalizeGridModules(legacyProj),
+        });
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  if (entries.length === 0) {
+    entries.push({
+      id: uid('proj'),
+      updatedAt: now,
+      project: createFA18Preset(),
+    });
+  }
+
+  // Ajouter Star Citizen comme 2e projet exemple si absent
+  if (!entries.some((e) => e.project.name.includes('Star Citizen'))) {
+    entries.push({
+      id: uid('proj'),
+      updatedAt: now,
+      project: createStarCitizenPreset(),
+    });
+  }
+
+  return {
+    version: 1,
+    activeId: entries[0].id,
+    entries,
+  };
 }
 
 export function useProjectStore() {
-  const [project, setProject] = useState<FaceplateProject>(loadInitialProject);
+  const [library, setLibrary] = useState<ProjectLibrary>(loadInitialLibrary);
   const [past, setPast] = useState<FaceplateProject[]>([]);
   const [future, setFuture] = useState<FaceplateProject[]>([]);
   const [selection, setSelectionState] = useState<SelectionItem>(null);
   const [selectedGraphicIds, setSelectedGraphicIds] = useState<string[]>([]);
+
+  const project = useMemo(() => {
+    const found = library.entries.find((e) => e.id === library.activeId);
+    return found ? found.project : library.entries[0].project;
+  }, [library]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LIBRARY_STORAGE_KEY, JSON.stringify(library));
+    } catch {
+      // ignore quota error
+    }
+  }, [library]);
+
+  const setActiveProjectDirect = useCallback((nextProject: FaceplateProject) => {
+    const now = new Date().toISOString();
+    setLibrary((lib) => ({
+      ...lib,
+      entries: lib.entries.map((entry) =>
+        entry.id === lib.activeId
+          ? { ...entry, updatedAt: now, project: nextProject }
+          : entry
+      ),
+    }));
+  }, []);
 
   const setSelection = useCallback((item: SelectionItem) => {
     setSelectionState(item);
@@ -93,24 +183,25 @@ export function useProjectStore() {
     });
   }, []);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
-    } catch {
-      // ignore quota error
-    }
-  }, [project]);
-
   const commit = useCallback(
     (updater: (prev: FaceplateProject) => FaceplateProject, recordHistory = true) => {
-      setProject((prev) => {
+      setLibrary((lib) => {
+        const activeEntry =
+          lib.entries.find((e) => e.id === lib.activeId) ?? lib.entries[0];
+        const prev = activeEntry.project;
         const next = updater(prev);
-        if (next === prev) return prev;
+        if (next === prev) return lib;
         if (recordHistory) {
           setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), prev]);
           setFuture([]);
         }
-        return next;
+        const now = new Date().toISOString();
+        return {
+          ...lib,
+          entries: lib.entries.map((e) =>
+            e.id === activeEntry.id ? { ...e, updatedAt: now, project: next } : e
+          ),
+        };
       });
     },
     []
@@ -120,9 +211,18 @@ export function useProjectStore() {
     setPast((p) => {
       if (p.length === 0) return p;
       const previous = p[p.length - 1];
-      setProject((curr) => {
-        setFuture((f) => [curr, ...f.slice(0, MAX_HISTORY - 1)]);
-        return previous;
+      setLibrary((lib) => {
+        const activeEntry =
+          lib.entries.find((e) => e.id === lib.activeId) ?? lib.entries[0];
+        setFuture((f) => [activeEntry.project, ...f.slice(0, MAX_HISTORY - 1)]);
+        return {
+          ...lib,
+          entries: lib.entries.map((e) =>
+            e.id === activeEntry.id
+              ? { ...e, updatedAt: new Date().toISOString(), project: previous }
+              : e
+          ),
+        };
       });
       return p.slice(0, -1);
     });
@@ -132,9 +232,18 @@ export function useProjectStore() {
     setFuture((f) => {
       if (f.length === 0) return f;
       const next = f[0];
-      setProject((curr) => {
-        setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), curr]);
-        return next;
+      setLibrary((lib) => {
+        const activeEntry =
+          lib.entries.find((e) => e.id === lib.activeId) ?? lib.entries[0];
+        setPast((p) => [...p.slice(-(MAX_HISTORY - 1)), activeEntry.project]);
+        return {
+          ...lib,
+          entries: lib.entries.map((e) =>
+            e.id === activeEntry.id
+              ? { ...e, updatedAt: new Date().toISOString(), project: next }
+              : e
+          ),
+        };
       });
       return f.slice(1);
     });
@@ -147,11 +256,147 @@ export function useProjectStore() {
 
   const loadProject = useCallback(
     (next: FaceplateProject) => {
-      commit(() => next, true);
+      commit(() => normalizeGridModules(next), true);
       setSelection(null);
     },
-    [commit]
+    [commit, setSelection]
   );
+
+  // --- Gestion de la bibliothèque multi-projets ---
+
+  const selectLibraryProject = useCallback(
+    (id: string) => {
+      setLibrary((lib) => {
+        if (!lib.entries.some((e) => e.id === id) || lib.activeId === id) return lib;
+        return { ...lib, activeId: id };
+      });
+      setPast([]);
+      setFuture([]);
+      setSelection(null);
+    },
+    [setSelection]
+  );
+
+  const addProjectToLibrary = useCallback(
+    (proj: FaceplateProject) => {
+      const id = uid('proj');
+      const now = new Date().toISOString();
+      const entry: LibraryEntry = {
+        id,
+        updatedAt: now,
+        project: normalizeGridModules(deepClone(proj)),
+      };
+      setLibrary((lib) => ({
+        ...lib,
+        activeId: id,
+        entries: [entry, ...lib.entries],
+      }));
+      setPast([]);
+      setFuture([]);
+      setSelection(null);
+      return id;
+    },
+    [setSelection]
+  );
+
+  const createBlankLibraryProject = useCallback(() => {
+    return addProjectToLibrary(createEmptyProject());
+  }, [addProjectToLibrary]);
+
+  const createFaceplateKeepingModules = useCallback(() => {
+    const cloned = deepClone(project);
+    cloned.name = `${project.name} — Variante`;
+    cloned.graphics = [];
+    return addProjectToLibrary(cloned);
+  }, [project, addProjectToLibrary]);
+
+  const duplicateLibraryProject = useCallback(
+    (id: string) => {
+      const target = library.entries.find((e) => e.id === id);
+      if (!target) return;
+      const cloned = deepClone(target.project);
+      cloned.name = `${cloned.name} (copie)`;
+      addProjectToLibrary(cloned);
+    },
+    [library.entries, addProjectToLibrary]
+  );
+
+  const deleteLibraryProject = useCallback(
+    (id: string) => {
+      setLibrary((lib) => {
+        if (lib.entries.length <= 1) return lib;
+        const remaining = lib.entries.filter((e) => e.id !== id);
+        const activeId = lib.activeId === id ? remaining[0].id : lib.activeId;
+        return { ...lib, activeId, entries: remaining };
+      });
+      setPast([]);
+      setFuture([]);
+      setSelection(null);
+    },
+    [setSelection]
+  );
+
+  const importLibraryJson = useCallback(
+    (parsed: unknown, mode: 'merge' | 'replace' = 'merge'): { count: number; error?: string } => {
+      const now = new Date().toISOString();
+
+      // Cas 1 : fichier bibliothèque complet ({ entries: [...] })
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        'entries' in parsed &&
+        Array.isArray((parsed as ProjectLibrary).entries)
+      ) {
+        const rawEntries = (parsed as ProjectLibrary).entries;
+        const validEntries: LibraryEntry[] = rawEntries
+          .filter((e) => e && e.project && e.project.plate && Array.isArray(e.project.modules))
+          .map((e) => ({
+            id: mode === 'replace' && e.id ? e.id : uid('proj'),
+            updatedAt: e.updatedAt || now,
+            project: normalizeGridModules(e.project),
+          }));
+
+        if (validEntries.length === 0) {
+          return { count: 0, error: 'Aucun projet valide trouvé dans ce fichier bibliothèque.' };
+        }
+
+        setLibrary((lib) => {
+          if (mode === 'replace') {
+            const desiredActive = (parsed as ProjectLibrary).activeId;
+            const activeId = validEntries.some((e) => e.id === desiredActive)
+              ? desiredActive
+              : validEntries[0].id;
+            return { version: 1, activeId, entries: validEntries };
+          }
+          return {
+            ...lib,
+            activeId: validEntries[0].id,
+            entries: [...validEntries, ...lib.entries],
+          };
+        });
+        setPast([]);
+        setFuture([]);
+        setSelection(null);
+        return { count: validEntries.length };
+      }
+
+      // Cas 2 : ancien fichier mono-projet (.faceplate.json)
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        'plate' in parsed &&
+        Array.isArray((parsed as FaceplateProject).modules)
+      ) {
+        addProjectToLibrary(parsed as FaceplateProject);
+        return { count: 1 };
+      }
+
+      return { count: 0, error: 'Format JSON non reconnu (ni bibliothèque ni projet Faceplate).' };
+    },
+    [addProjectToLibrary, setSelection]
+  );
+
+  void setActiveProjectDirect;
 
   const updatePlate = useCallback(
     (patch: Partial<PlateConfig>) => {
@@ -894,6 +1139,7 @@ export function useProjectStore() {
   }, [selection, selectedGraphicIds, commit, setSelection, removeModule, removeGraphic, removeMagnet]);
 
   return {
+    library,
     project,
     selection,
     selectedGraphicIds,
@@ -906,6 +1152,13 @@ export function useProjectStore() {
     redo,
     setProjectName,
     loadProject,
+    selectLibraryProject,
+    addProjectToLibrary,
+    createBlankLibraryProject,
+    createFaceplateKeepingModules,
+    duplicateLibraryProject,
+    deleteLibraryProject,
+    importLibraryJson,
     updatePlate,
     applyPlatePreset,
     rotatePlate90,

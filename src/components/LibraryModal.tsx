@@ -1,0 +1,360 @@
+import React, { useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Download,
+  FilePlus2,
+  FolderOpen,
+  Layers,
+  Library,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { PROJECT_TEMPLATES } from '../data/presets';
+import { ProjectStore } from '../store/useProjectStore';
+import { LibraryEntry } from '../types/project';
+
+interface LibraryModalProps {
+  store: ProjectStore;
+  onClose: () => void;
+}
+
+export function downloadLibraryJsonFile(store: ProjectStore) {
+  const blob = new Blob([JSON.stringify(store.library, null, 2)], {
+    type: 'application/json',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'faceplates-library.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadSingleEntryJson(entry: LibraryEntry) {
+  const slug =
+    entry.project.name
+      .replace(/[^a-z0-9-_]+/gi, '_')
+      .replace(/^_+|_+$/g, '')
+      .toLowerCase() || 'faceplate';
+  const blob = new Blob([JSON.stringify(entry.project, null, 2)], {
+    type: 'application/json',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${slug}.faceplate.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function formatDateFr(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
+  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(
+    null
+  );
+
+  const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        const res = store.importLibraryJson(parsed, importMode);
+        if (res.error) {
+          setFeedback({ kind: 'error', text: res.error });
+        } else {
+          setFeedback({
+            kind: 'success',
+            text:
+              importMode === 'replace'
+                ? `Bibliothèque remplacée (${res.count} projet${res.count > 1 ? 's' : ''}).`
+                : `${res.count} projet${res.count > 1 ? 's' : ''} importé${res.count > 1 ? 's' : ''} dans la bibliothèque.`,
+          });
+        }
+      } catch {
+        setFeedback({ kind: 'error', text: 'Impossible de lire le fichier JSON.' });
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal-box"
+        style={{ maxWidth: 740 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Library size={18} color="#38bdf8" />
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16 }}>
+                Bibliothèque de Projets ({store.library.entries.length})
+              </h3>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                Tous vos projets sont enregistrés ensemble et exportables dans un seul fichier JSON.
+              </div>
+            </div>
+          </div>
+          <button className="btn btn-icon" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="modal-body">
+          {/* Barre Sauvegarde / Import JSON unique */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: 12,
+              borderRadius: 8,
+              background: 'var(--bg-input)',
+              border: '1px solid var(--border)',
+              marginBottom: 14,
+            }}
+          >
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                downloadLibraryJsonFile(store);
+                setFeedback({
+                  kind: 'success',
+                  text: `Bibliothèque complète téléchargée (${store.library.entries.length} projet${store.library.entries.length > 1 ? 's' : ''}) dans faceplates-library.json.`,
+                });
+              }}
+            >
+              <Download size={14} />
+              Sauvegarder la bibliothèque (1 seul .json)
+            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <select
+                className="select"
+                style={{ width: 150, padding: '5px 8px', fontSize: 12 }}
+                value={importMode}
+                onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
+                title="Comportement lors de l'import d'un fichier bibliothèque"
+              >
+                <option value="merge">Import : Fusionner</option>
+                <option value="replace">Import : Remplacer tout</option>
+              </select>
+              <button
+                className="btn"
+                onClick={() => fileInputRef.current?.click()}
+                title="Charger une bibliothèque (.json) ou ajouter un projet individuel"
+              >
+                <Upload size={14} />
+                Importer .json
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json"
+                style={{ display: 'none' }}
+                onChange={handleFileImport}
+              />
+            </div>
+          </div>
+
+          {feedback && (
+            <div
+              className={`alert ${feedback.kind === 'error' ? 'alert-error' : 'alert-success'}`}
+              style={{ marginBottom: 12 }}
+            >
+              {feedback.text}
+            </div>
+          )}
+
+          {/* Actions de création de projet */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+            <button
+              className="btn btn-amber"
+              onClick={() => {
+                store.createFaceplateKeepingModules();
+                onClose();
+              }}
+              title="Crée une nouvelle faceplate en conservant exactement vos modules et aimants actuels"
+            >
+              <Layers size={14} />
+              + Nouvelle faceplate (mêmes modules)
+            </button>
+
+            <button
+              className="btn"
+              onClick={() => {
+                store.createBlankLibraryProject();
+                onClose();
+              }}
+            >
+              <FilePlus2 size={14} />
+              + Projet vierge
+            </button>
+
+            <select
+              className="select"
+              style={{ width: 210 }}
+              value=""
+              onChange={(e) => {
+                const tpl = PROJECT_TEMPLATES.find((t) => t.id === e.target.value);
+                if (tpl) {
+                  store.addProjectToLibrary(tpl.create());
+                  onClose();
+                }
+              }}
+            >
+              <option value="" disabled>
+                + Ajouter depuis un modèle...
+              </option>
+              {PROJECT_TEMPLATES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Liste des projets */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {store.library.entries.map((entry) => {
+              const isActive = entry.id === store.library.activeId;
+              const p = entry.project;
+              return (
+                <div
+                  key={entry.id}
+                  onClick={() => {
+                    store.selectLibraryProject(entry.id);
+                    onClose();
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '11px 14px',
+                    borderRadius: 8,
+                    border: `1px solid ${isActive ? 'var(--accent)' : 'var(--border)'}`,
+                    background: isActive ? 'var(--accent-soft)' : 'var(--bg-card)',
+                    cursor: 'pointer',
+                    transition: 'all 0.14s ease',
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontWeight: 600,
+                        fontSize: 13.5,
+                      }}
+                    >
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {p.name}
+                      </span>
+                      {isActive && (
+                        <span
+                          className="badge"
+                          style={{
+                            background: 'var(--accent)',
+                            color: '#06131f',
+                            borderColor: 'var(--accent)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                          }}
+                        >
+                          <Check size={10} /> Actif
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                      {p.plate.width}×{p.plate.height} mm ({p.plate.cols}×{p.plate.rows}) •{' '}
+                      {p.modules.length} module{p.modules.length > 1 ? 's' : ''} •{' '}
+                      {p.graphics.length} graphisme{p.graphics.length > 1 ? 's' : ''} •{' '}
+                      {p.magnets.length} aimant{p.magnets.length > 1 ? 's' : ''}
+                      {entry.updatedAt ? ` • Modifié ${formatDateFr(entry.updatedAt)}` : ''}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {!isActive && (
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                          store.selectLibraryProject(entry.id);
+                          onClose();
+                        }}
+                        title="Ouvrir ce projet"
+                      >
+                        <FolderOpen size={12} /> Ouvrir
+                      </button>
+                    )}
+                    <button
+                      className="btn btn-icon btn-sm"
+                      onClick={() => store.duplicateLibraryProject(entry.id)}
+                      title="Dupliquer ce projet"
+                    >
+                      <Copy size={12} />
+                    </button>
+                    <button
+                      className="btn btn-icon btn-sm"
+                      onClick={() => downloadSingleEntryJson(entry)}
+                      title="Exporter uniquement ce projet (.json)"
+                    >
+                      <Download size={12} />
+                    </button>
+                    <button
+                      className="btn btn-danger btn-icon btn-sm"
+                      disabled={store.library.entries.length <= 1}
+                      onClick={() => {
+                        if (window.confirm(`Supprimer le projet « ${p.name} » de la bibliothèque ?`)) {
+                          store.deleteLibraryProject(entry.id);
+                        }
+                      }}
+                      title="Supprimer de la bibliothèque"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
