@@ -268,7 +268,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <input
               type="range"
               min="0"
-              max="0.6"
+              max="2.0"
               step="0.05"
               value={plate.printTolerance}
               onChange={(e) => store.updatePlate({ printTolerance: Number(e.target.value) })}
@@ -618,8 +618,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   store.updateMagnetDefaults(
                     {
                       counterboreEnabled: e.target.checked,
-                      counterboreDiameter: magnetDefaults.counterboreDiameter ?? 8.6,
-                      counterboreDepth: magnetDefaults.counterboreDepth ?? 1.1,
+                      counterboreDiameter: magnetDefaults.counterboreDiameter ?? 10.0,
+                      counterboreDepth: magnetDefaults.counterboreDepth ?? 1.4,
                       magnetRecessDepth: magnetDefaults.magnetRecessDepth ?? 0.25,
                     },
                     true
@@ -637,7 +637,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     step={0.1}
                     min={4}
                     max={14}
-                    value={magnetDefaults.counterboreDiameter ?? 8.6}
+                    value={magnetDefaults.counterboreDiameter ?? 10.0}
                     onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
                   />
                 </div>
@@ -647,7 +647,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     step={0.05}
                     min={0.2}
                     max={3}
-                    value={magnetDefaults.counterboreDepth ?? 1.1}
+                    value={magnetDefaults.counterboreDepth ?? 1.4}
                     onChange={(v) => store.updateMagnetDefaults({ counterboreDepth: v }, true)}
                   />
                 </div>
@@ -673,7 +673,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   ? `Ø ${(magnetDefaults.diameter + magnetDefaults.xyClearance).toFixed(2)} mm`
                   : `${(magnetDefaults.width + magnetDefaults.xyClearance).toFixed(2)} × ${(magnetDefaults.height + magnetDefaults.xyClearance).toFixed(2)} mm`;
               if (depths.counterboreEnabled) {
-                const cbDia = magnetDefaults.counterboreDiameter ?? 8.6;
+                const cbDia = magnetDefaults.counterboreDiameter ?? 10.0;
                 const magnetInCrown = Math.max(0, magnetDefaults.depth - depths.recessDepth);
                 return (
                   <div>

@@ -1231,8 +1231,8 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onChange={(e) =>
                 store.updateMagnet(selectedMagnet.id, {
                   counterboreEnabled: e.target.checked,
-                  counterboreDiameter: selectedMagnet.counterboreDiameter ?? 8.6,
-                  counterboreDepth: selectedMagnet.counterboreDepth ?? 1.1,
+                  counterboreDiameter: selectedMagnet.counterboreDiameter ?? 10.0,
+                  counterboreDepth: selectedMagnet.counterboreDepth ?? 1.4,
                   magnetRecessDepth: selectedMagnet.magnetRecessDepth ?? 0.25,
                 })
               }
@@ -1250,7 +1250,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   min="4"
                   max="14"
                   className="input"
-                  value={selectedMagnet.counterboreDiameter ?? 8.6}
+                  value={selectedMagnet.counterboreDiameter ?? 10.0}
                   onChange={(e) =>
                     store.updateMagnet(selectedMagnet.id, {
                       counterboreDiameter: Number(e.target.value),
@@ -1266,7 +1266,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   min="0.2"
                   max="3"
                   className="input"
-                  value={selectedMagnet.counterboreDepth ?? 1.1}
+                  value={selectedMagnet.counterboreDepth ?? 1.4}
                   onChange={(e) =>
                     store.updateMagnet(selectedMagnet.id, {
                       counterboreDepth: Number(e.target.value),

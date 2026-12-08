@@ -103,8 +103,8 @@ export const DEFAULT_FILAMENTS: Filament[] = [
 
 /**
  * Aimants Ø 3 mm × 1 mm + lamage collerette Switchology par défaut :
- * - Lamage extérieur Ø 8.6 × 1.1 mm pour avaler la couronne de vis Ø 8 × 1 mm du panel
- * - Encoche centrale Ø 3.35 × 0.25 mm au fond du lamage pour centrer l'aimant sur la vis
+ * - Lamage extérieur Ø 10.0 × 1.4 mm pour avaler la couronne de vis du panel
+ * - Encoche centrale Ø 3.20 × 0.25 mm au fond du lamage pour centrer l'aimant sur la vis
  */
 export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   shape: 'circle',
@@ -112,12 +112,12 @@ export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   width: 6.0,
   height: 3.0,
   depth: 1.0,
-  xyClearance: 0.35,
+  xyClearance: 0.2,
   depthClearance: 0.2,
   edgeOffset: 4.5,
   counterboreEnabled: true,
-  counterboreDiameter: 8.6,
-  counterboreDepth: 1.1,
+  counterboreDiameter: 10.0,
+  counterboreDepth: 1.4,
   magnetRecessDepth: 0.25,
 };
 

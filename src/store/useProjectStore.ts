@@ -48,32 +48,60 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
     return { ...m, col, row, ...center };
   });
 
-  // Migration transparente : active le lamage collerette Switchology (Ø 8.6 × 1.1 mm + encoche 0.25 mm)
-  // sur les projets existants qui n'avaient pas encore ce paramètre défini.
+  // Migration transparente : active/met à jour le lamage collerette Switchology
+  // (Ø 10.0 × 1.4 mm + encoche aimant Ø 3.2 mm × 0.25 mm) sur les projets existants
+  // qui utilisaient encore l'ancien défaut (absent ou 8.6 × 1.1 mm / jeu XY 0.35 mm).
   const rawDefaults = project.magnetDefaults ?? DEFAULT_MAGNET_DEFAULTS;
   const needsCounterboreInit = rawDefaults.counterboreEnabled === undefined;
+  const isPrevCounterboreDefault =
+    rawDefaults.counterboreEnabled === true &&
+    rawDefaults.counterboreDiameter === 8.6 &&
+    rawDefaults.counterboreDepth === 1.1;
+
   const magnetDefaults: MagnetDefaults = {
     ...DEFAULT_MAGNET_DEFAULTS,
     ...rawDefaults,
+    xyClearance:
+      (needsCounterboreInit || isPrevCounterboreDefault) && rawDefaults.xyClearance === 0.35
+        ? DEFAULT_MAGNET_DEFAULTS.xyClearance
+        : rawDefaults.xyClearance,
     counterboreEnabled: needsCounterboreInit
       ? (plate.gridEnabled ?? true)
       : rawDefaults.counterboreEnabled,
-    counterboreDiameter: rawDefaults.counterboreDiameter ?? DEFAULT_MAGNET_DEFAULTS.counterboreDiameter,
-    counterboreDepth: rawDefaults.counterboreDepth ?? DEFAULT_MAGNET_DEFAULTS.counterboreDepth,
+    counterboreDiameter: isPrevCounterboreDefault
+      ? DEFAULT_MAGNET_DEFAULTS.counterboreDiameter
+      : (rawDefaults.counterboreDiameter ?? DEFAULT_MAGNET_DEFAULTS.counterboreDiameter),
+    counterboreDepth: isPrevCounterboreDefault
+      ? DEFAULT_MAGNET_DEFAULTS.counterboreDepth
+      : (rawDefaults.counterboreDepth ?? DEFAULT_MAGNET_DEFAULTS.counterboreDepth),
     magnetRecessDepth: rawDefaults.magnetRecessDepth ?? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth,
   };
 
-  const magnets = (project.magnets ?? []).map((mag) =>
-    mag.counterboreEnabled === undefined
-      ? {
-          ...mag,
-          counterboreEnabled: magnetDefaults.counterboreEnabled,
-          counterboreDiameter: magnetDefaults.counterboreDiameter,
-          counterboreDepth: magnetDefaults.counterboreDepth,
-          magnetRecessDepth: magnetDefaults.magnetRecessDepth,
-        }
-      : mag
-  );
+  const magnets = (project.magnets ?? []).map((mag) => {
+    if (mag.counterboreEnabled === undefined) {
+      return {
+        ...mag,
+        xyClearance: mag.xyClearance === 0.35 ? magnetDefaults.xyClearance : mag.xyClearance,
+        counterboreEnabled: magnetDefaults.counterboreEnabled,
+        counterboreDiameter: magnetDefaults.counterboreDiameter,
+        counterboreDepth: magnetDefaults.counterboreDepth,
+        magnetRecessDepth: magnetDefaults.magnetRecessDepth,
+      };
+    }
+    if (
+      mag.counterboreEnabled === true &&
+      mag.counterboreDiameter === 8.6 &&
+      mag.counterboreDepth === 1.1
+    ) {
+      return {
+        ...mag,
+        xyClearance: mag.xyClearance === 0.35 ? DEFAULT_MAGNET_DEFAULTS.xyClearance : mag.xyClearance,
+        counterboreDiameter: DEFAULT_MAGNET_DEFAULTS.counterboreDiameter,
+        counterboreDepth: DEFAULT_MAGNET_DEFAULTS.counterboreDepth,
+      };
+    }
+    return mag;
+  });
 
   return { ...project, modules, magnetDefaults, magnets };
 }

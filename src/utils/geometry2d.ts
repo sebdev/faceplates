@@ -424,7 +424,7 @@ export function getMagnetPocketPolygon(magnet: MagnetPocket): Pt2[] {
  */
 export function getMagnetCounterborePolygon(magnet: MagnetPocket): Pt2[] | null {
   if (!magnet.counterboreEnabled) return null;
-  const dia = magnet.counterboreDiameter ?? 8.6;
+  const dia = magnet.counterboreDiameter ?? 10.0;
   if (dia <= 0.5) return null;
   return circlePolygon(magnet.x, magnet.y, dia / 2, 40);
 }
@@ -799,7 +799,7 @@ export function getMagnetSteppedDepths(mag: {
   magnetRecessDepth?: number;
 }): MagnetSteppedDepths {
   if (mag.counterboreEnabled) {
-    const counterboreDepth = Math.max(0.1, mag.counterboreDepth ?? 1.1);
+    const counterboreDepth = Math.max(0.1, mag.counterboreDepth ?? 1.4);
     const recessDepth = Math.max(0, mag.magnetRecessDepth ?? 0.25);
     return {
       counterboreEnabled: true,
@@ -844,21 +844,33 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
   const { plate, modules, magnets } = project;
   const tol = plate.printTolerance;
 
-  // Pré-calcul des cercles/boîtes englobantes de découpes pour détection de collision rapide
-  const cutoutCircles: Array<{ x: number; y: number; r: number }> = [];
+  // Pré-calcul des géométries de découpes (cercles et rectangles arrondis) pour détection de collision exacte
+  type CutoutShape =
+    | { kind: 'circle'; x: number; y: number; r: number }
+    | { kind: 'rect'; x: number; y: number; hw: number; hh: number; cr: number };
+
+  const cutoutShapes: CutoutShape[] = [];
   for (const mod of modules) {
     const cutouts = getEffectiveCutouts(mod);
+    const rotated90 = Math.abs(mod.rotation % 180) === 90;
     for (const c of cutouts) {
       const [rx, ry] = rotatePoint(c.dx, c.dy, mod.rotation);
       const cx = mod.x + rx;
       const cy = mod.y + ry;
-      let r = 0;
       if (c.kind === 'circle') {
-        r = (c.diameter + tol) / 2 + (c.keyway ? c.keyway.depth : 0);
+        const r = (c.diameter + tol) / 2 + (c.keyway ? c.keyway.depth : 0);
+        cutoutShapes.push({ kind: 'circle', x: cx, y: cy, r });
       } else {
-        r = Math.hypot(c.width + tol, c.height + tol) / 2;
+        const w = c.width + tol;
+        const h = c.height + tol;
+        const hw = (rotated90 ? h : w) / 2;
+        const hh = (rotated90 ? w : h) / 2;
+        const cr =
+          c.kind === 'slot'
+            ? Math.min(hw, hh)
+            : Math.min(c.radius ?? 0.5, hw, hh);
+        cutoutShapes.push({ kind: 'rect', x: cx, y: cy, hw, hh, cr });
       }
-      cutoutCircles.push({ x: cx, y: cy, r });
     }
   }
 
@@ -873,7 +885,7 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
         ? (mag.diameter + mag.xyClearance) / 2
         : Math.hypot(mag.width + mag.xyClearance, mag.height + mag.xyClearance) / 2;
     const magRadius = mag.counterboreEnabled
-      ? Math.max(innerRadius, (mag.counterboreDiameter ?? 8.6) / 2)
+      ? Math.max(innerRadius, (mag.counterboreDiameter ?? 10.0) / 2)
       : innerRadius;
 
     if (remainingWall <= 0.05) {
@@ -907,9 +919,20 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
       messages.push(`Très proche du bord (${minEdge.toFixed(1)} mm)`);
     }
 
-    // Collision découpes
-    for (const cc of cutoutCircles) {
-      const gap = Math.hypot(mag.x - cc.x, mag.y - cc.y) - (magRadius + cc.r);
+    // Collision découpes (distance exacte au cercle ou au rectangle arrondi)
+    for (const shape of cutoutShapes) {
+      let gap: number;
+      if (shape.kind === 'circle') {
+        gap = Math.hypot(mag.x - shape.x, mag.y - shape.y) - (magRadius + shape.r);
+      } else {
+        const qx = Math.abs(mag.x - shape.x) - (shape.hw - shape.cr);
+        const qy = Math.abs(mag.y - shape.y) - (shape.hh - shape.cr);
+        const distToRect =
+          Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) +
+          Math.min(Math.max(qx, qy), 0) -
+          shape.cr;
+        gap = distToRect - magRadius;
+      }
       if (gap < 0.2) {
         severity = 'error';
         messages.push(`Collision avec une découpe de module`);
