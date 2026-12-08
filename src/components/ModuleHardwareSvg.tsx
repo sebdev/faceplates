@@ -244,10 +244,10 @@ const RedPushButton: React.FC<{ cx: number; cy: number; idPrefix: string }> = ({
   idPrefix,
 }) => (
   <g transform={`translate(${cx} ${cy})`} filter={`url(#${idPrefix}-shadow)`}>
-    <circle cx={0} cy={0} r={7.0} fill={`url(#${idPrefix}-chrome)`} stroke="#334155" strokeWidth={0.4} />
-    <circle cx={0} cy={0} r={5.8} fill="#0b0f16" />
-    <circle cx={0} cy={0} r={5.2} fill={`url(#${idPrefix}-push-red)`} stroke="#fca5a5" strokeWidth={0.32} />
-    <circle cx={0} cy={0} r={3.9} fill="none" stroke="rgba(255,255,255,0.26)" strokeWidth={0.35} />
+    <circle cx={0} cy={0} r={5.0} fill={`url(#${idPrefix}-chrome)`} stroke="#334155" strokeWidth={0.35} />
+    <circle cx={0} cy={0} r={4.3} fill="#0b0f16" />
+    <circle cx={0} cy={0} r={3.9} fill={`url(#${idPrefix}-push-red)`} stroke="#fca5a5" strokeWidth={0.28} />
+    <circle cx={0} cy={0} r={2.9} fill="none" stroke="rgba(255,255,255,0.26)" strokeWidth={0.3} />
   </g>
 );
 
@@ -314,8 +314,8 @@ export const ModuleHardwareBody: React.FC<ModuleHardwareBodyProps> = ({
 
       {moduleId === 'dual-toggle' && (
         <g>
-          <ToggleNutAndBat cx={-7.5} cy={0} scale={0.62} idPrefix={idPrefix} />
-          <ToggleNutAndBat cx={7.5} cy={0} scale={0.62} idPrefix={idPrefix} />
+          <ToggleNutAndBat cx={-8.75} cy={0} scale={0.62} idPrefix={idPrefix} />
+          <ToggleNutAndBat cx={8.75} cy={0} scale={0.62} idPrefix={idPrefix} />
         </g>
       )}
 
@@ -376,22 +376,22 @@ export const ModuleHardwareBody: React.FC<ModuleHardwareBodyProps> = ({
 
       {moduleId === 'small-keys-1' && (
         <g>
-          <SwitchologyKeycap cx={-6.8} cy={-6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={-8.75} cy={-8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
         </g>
       )}
 
       {moduleId === 'small-keys-2' && (
         <g>
-          <SwitchologyKeycap cx={-6.8} cy={-6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
-          <SwitchologyKeycap cx={6.8} cy={-6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={-8.75} cy={-8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={8.75} cy={-8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
         </g>
       )}
 
       {moduleId === 'small-keys-3-compact' && (
         <g>
-          <SwitchologyKeycap cx={-6.8} cy={-6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
-          <SwitchologyKeycap cx={6.8} cy={-6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
-          <SwitchologyKeycap cx={-6.8} cy={6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={-8.75} cy={-8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={8.75} cy={-8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={-8.75} cy={8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
         </g>
       )}
 
@@ -405,10 +405,10 @@ export const ModuleHardwareBody: React.FC<ModuleHardwareBodyProps> = ({
 
       {moduleId === 'small-keys-4' && (
         <g>
-          <SwitchologyKeycap cx={-6.8} cy={-6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
-          <SwitchologyKeycap cx={6.8} cy={-6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
-          <SwitchologyKeycap cx={-6.8} cy={6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
-          <SwitchologyKeycap cx={6.8} cy={6.8} w={10.4} h={10.4} r={1.1} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={-8.75} cy={-8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={8.75} cy={-8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={-8.75} cy={8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
+          <SwitchologyKeycap cx={8.75} cy={8.75} w={9.0} h={9.0} r={1.0} backlit={backlit} idPrefix={idPrefix} />
         </g>
       )}
 
@@ -444,68 +444,68 @@ export const ModuleHardwareBody: React.FC<ModuleHardwareBodyProps> = ({
 
       {moduleId === 'rotary-encoder' && (
         <g filter={`url(#${idPrefix}-shadow)`}>
-          <circle cx={0} cy={0} r={9.3} fill="#0f141c" stroke="#334155" strokeWidth={0.35} />
+          {/* Bouton moleté Ø 15.0 mm (r = 7.5 mm) */}
+          <circle cx={0} cy={0} r={7.5} fill="#0f141c" stroke="#334155" strokeWidth={0.35} />
           <path
-            d={knurledKnobPath(8.8, 8.0, 24)}
+            d={knurledKnobPath(7.3, 6.6, 22)}
             fill="#1e242e"
             stroke="#475569"
             strokeWidth={0.3}
           />
-          <circle cx={0} cy={0} r={7.0} fill={`url(#${idPrefix}-knob-top)`} stroke="#64748b" strokeWidth={0.45} />
-          <circle cx={0} cy={0} r={5.3} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={0.3} />
-          <rect x={-0.65} y={-6.7} width={1.3} height={3.5} rx={0.4} fill="#f8fafc" />
+          <circle cx={0} cy={0} r={5.8} fill={`url(#${idPrefix}-knob-top)`} stroke="#64748b" strokeWidth={0.4} />
+          <circle cx={0} cy={0} r={4.4} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={0.3} />
+          <rect x={-0.6} y={-5.5} width={1.2} height={3.0} rx={0.35} fill="#f8fafc" />
         </g>
       )}
 
       {moduleId === 'dual-encoder' && (
         <g filter={`url(#${idPrefix}-shadow)`}>
-          {/* Gros bouton coaxial externe */}
+          {/* Double encodeur coaxial Ø 18.0 mm (r = 9.0 mm) */}
           <path
-            d={knurledKnobPath(11.0, 10.1, 28)}
+            d={knurledKnobPath(9.0, 8.3, 24)}
             fill="#1a202a"
             stroke="#475569"
             strokeWidth={0.3}
           />
-          <circle cx={0} cy={0} r={9.3} fill={`url(#${idPrefix}-knob-top)`} stroke="#64748b" strokeWidth={0.4} />
+          <circle cx={0} cy={0} r={7.6} fill={`url(#${idPrefix}-knob-top)`} stroke="#64748b" strokeWidth={0.38} />
           {/* Collerette alu intermédiaire */}
-          <circle cx={0} cy={0} r={6.8} fill={`url(#${idPrefix}-chrome)`} stroke="#1e293b" strokeWidth={0.35} />
+          <circle cx={0} cy={0} r={5.6} fill={`url(#${idPrefix}-chrome)`} stroke="#1e293b" strokeWidth={0.32} />
           {/* Petit bouton coaxial interne */}
           <path
-            d={knurledKnobPath(6.0, 5.4, 20)}
+            d={knurledKnobPath(4.9, 4.4, 18)}
             fill="#171d26"
             stroke="#475569"
-            strokeWidth={0.3}
+            strokeWidth={0.28}
           />
-          <circle cx={0} cy={0} r={4.6} fill={`url(#${idPrefix}-dark-metal)`} stroke="#94a3b8" strokeWidth={0.35} />
-          {/* Poussoir central subtil */}
-          <circle cx={0} cy={0} r={2.2} fill="#11161f" stroke="#475569" strokeWidth={0.28} />
-          <rect x={-0.5} y={-4.3} width={1.0} height={2.1} rx={0.3} fill="#f8fafc" />
+          <circle cx={0} cy={0} r={3.8} fill={`url(#${idPrefix}-dark-metal)`} stroke="#94a3b8" strokeWidth={0.32} />
+          {/* Poussoir central */}
+          <circle cx={0} cy={0} r={1.8} fill="#11161f" stroke="#475569" strokeWidth={0.25} />
+          <rect x={-0.45} y={-3.6} width={0.9} height={1.8} rx={0.28} fill="#f8fafc" />
         </g>
       )}
 
       {moduleId === 'rotary-selector' && (
         <g filter={`url(#${idPrefix}-shadow)`}>
-          <circle cx={0} cy={0} r={8.8} fill={`url(#${idPrefix}-dark-metal)`} stroke="#475569" strokeWidth={0.45} />
+          {/* Sélecteur rotatif Ø 18.5 mm (r = 9.25 mm) */}
+          <circle cx={0} cy={0} r={8.0} fill={`url(#${idPrefix}-dark-metal)`} stroke="#475569" strokeWidth={0.42} />
           <path
-            d="M -2.7 8.2 L -3.3 -3.2 L -1.5 -10.0 L 1.5 -10.0 L 3.3 -3.2 L 2.7 8.2 Z"
+            d="M -2.5 7.6 L -3.0 -3.0 L -1.4 -9.2 L 1.4 -9.2 L 3.0 -3.0 L 2.5 7.6 Z"
             fill="#1e2530"
             stroke="#64748b"
-            strokeWidth={0.4}
+            strokeWidth={0.38}
           />
-          <rect x={-0.75} y={-9.4} width={1.5} height={7.4} rx={0.4} fill="#f8fafc" />
-          <circle cx={0} cy={2.4} r={1.8} fill="#334155" stroke="#94a3b8" strokeWidth={0.3} />
+          <rect x={-0.7} y={-8.6} width={1.4} height={6.8} rx={0.38} fill="#f8fafc" />
+          <circle cx={0} cy={2.2} r={1.6} fill="#334155" stroke="#94a3b8" strokeWidth={0.28} />
         </g>
       )}
 
       {moduleId === 'rotary-analog' && (
         <g filter={`url(#${idPrefix}-shadow)`}>
-          {/* Jupe graduée */}
-          <circle cx={0} cy={0} r={9.2} fill="#161c26" stroke="#475569" strokeWidth={0.4} />
-          {/* Corps cylindrique lisse chanfreiné */}
-          <circle cx={0} cy={0} r={7.6} fill={`url(#${idPrefix}-knob-top)`} stroke="#64748b" strokeWidth={0.45} />
-          <circle cx={0} cy={0} r={5.8} fill="#1a202a" stroke="rgba(255,255,255,0.14)" strokeWidth={0.35} />
-          {/* Trait indicateur blanc haute visibilité */}
-          <rect x={-0.75} y={-8.4} width={1.5} height={5.2} rx={0.4} fill="#f8fafc" />
+          {/* Potentiomètre rotatif Ø 16.0 mm (r = 8.0 mm) */}
+          <circle cx={0} cy={0} r={8.0} fill="#161c26" stroke="#475569" strokeWidth={0.38} />
+          <circle cx={0} cy={0} r={6.6} fill={`url(#${idPrefix}-knob-top)`} stroke="#64748b" strokeWidth={0.42} />
+          <circle cx={0} cy={0} r={5.0} fill="#1a202a" stroke="rgba(255,255,255,0.14)" strokeWidth={0.32} />
+          <rect x={-0.7} y={-7.3} width={1.4} height={4.6} rx={0.38} fill="#f8fafc" />
         </g>
       )}
 
