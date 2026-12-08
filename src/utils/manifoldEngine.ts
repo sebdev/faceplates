@@ -9,6 +9,7 @@ import { FaceplateProject } from '../types/project';
 import { preloadAllFonts, Pt2 } from './fontEngine';
 import {
   getMagnetCounterborePolygon,
+  getMagnetCupOuterPolygon,
   getMagnetPocketPolygon,
   getMagnetSteppedDepths,
   getModuleCutoutPolygons,
@@ -242,32 +243,53 @@ export async function buildPlate3D(
       topClipCS = track(plateNetCS2D.intersect(topInsetCS));
     }
 
-    // 4. Poches d'aimants au dos (face z = 0) — mode simple ou poche étagée (lamage collerette + encoche aimant)
+    // 4. Poches d'aimants au dos (face z = 0) — mode simple ou lamage + coupelle porte-aimant
     if (magnets.length > 0) {
       const magnetSolids: Manifold[] = [];
       for (const mag of magnets) {
         const depths = getMagnetSteppedDepths(mag);
 
         if (depths.counterboreEnabled) {
-          // 4a. Lamage extérieur (dégagement collerette de vis Switchology)
           const cbPolyRaw = getMagnetCounterborePolygon(mag);
-          if (cbPolyRaw) {
+          const cupPolyRaw = getMagnetCupOuterPolygon(mag);
+          const innerPolyRaw = getMagnetPocketPolygon(mag);
+
+          if (cbPolyRaw && cupPolyRaw) {
+            const cbPoly = toCenteredPolygons([cbPolyRaw], W, H, true);
+            const cupPoly = toCenteredPolygons([cupPolyRaw], W, H, true);
+            const innerPoly = toCenteredPolygons([innerPolyRaw], W, H, true);
+
+            if (cbPoly.length > 0 && cupPoly.length > 0) {
+              const cbCS = track(new CS(cbPoly, 'Positive'));
+              const cupCS = track(new CS(cupPoly, 'Positive'));
+              const ringCS = track(cbCS.subtract(cupCS));
+
+              // 4a. Rainure annulaire du lamage autour de la coupelle (z = 0 -> counterboreDepth)
+              if (!ringCS.isEmpty()) {
+                const cbDepth = Math.min(T + 0.2, depths.counterboreDepth);
+                magnetSolids.push(track(ringCS.extrude(cbDepth + 0.25).translate(0, 0, -0.25)));
+              }
+
+              // 4b. Dégagement sous le rebord de la coupelle (z = 0 -> cupBottomZ)
+              if (depths.cupBottomZ > 0.01) {
+                const underDepth = Math.min(T + 0.2, depths.cupBottomZ);
+                magnetSolids.push(track(cbCS.extrude(underDepth + 0.25).translate(0, 0, -0.25)));
+              }
+
+              // 4c. Logement central de l'aimant jusqu'à sa face d'appui (z = 0 -> seatDepth)
+              if (innerPoly.length > 0) {
+                const innerCS = track(new CS(innerPoly, 'Positive'));
+                const seatDepth = Math.min(T + 0.2, depths.seatDepth);
+                magnetSolids.push(track(innerCS.extrude(seatDepth + 0.25).translate(0, 0, -0.25)));
+              }
+            }
+          } else if (cbPolyRaw) {
+            // Repli si le lamage est trop étroit pour loger une coupelle
             const cbPoly = toCenteredPolygons([cbPolyRaw], W, H, true);
             if (cbPoly.length > 0) {
               const cbCS = track(new CS(cbPoly, 'Positive'));
-              const cbDepth = Math.min(T + 0.2, depths.counterboreDepth);
-              const cbSolid = track(cbCS.extrude(cbDepth + 0.25).translate(0, 0, -0.25));
-              magnetSolids.push(cbSolid);
-            }
-          }
-          // 4b. Encoche centrale de centrage de l'aimant au fond du lamage (si > 0)
-          if (depths.recessDepth > 0.01) {
-            const innerPoly = toCenteredPolygons([getMagnetPocketPolygon(mag)], W, H, true);
-            if (innerPoly.length > 0) {
-              const innerCS = track(new CS(innerPoly, 'Positive'));
-              const totalDepth = Math.min(T + 0.2, depths.totalDepth);
-              const innerSolid = track(innerCS.extrude(totalDepth + 0.25).translate(0, 0, -0.25));
-              magnetSolids.push(innerSolid);
+              const cbDepth = Math.min(T + 0.2, depths.totalDepth);
+              magnetSolids.push(track(cbCS.extrude(cbDepth + 0.25).translate(0, 0, -0.25)));
             }
           }
         } else {

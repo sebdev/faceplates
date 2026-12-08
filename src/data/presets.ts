@@ -102,9 +102,10 @@ export const DEFAULT_FILAMENTS: Filament[] = [
 ];
 
 /**
- * Aimants Ø 3 mm × 1 mm + lamage collerette Switchology par défaut :
- * - Lamage extérieur Ø 10.0 × 1.4 mm pour avaler la couronne de vis du panel
- * - Encoche centrale Ø 3.20 × 0.25 mm au fond du lamage pour centrer l'aimant sur la vis
+ * Aimants Ø 3 mm × 1 mm + lamage collerette Switchology avec coupelle centrale porte-aimant :
+ * - Lamage extérieur Ø 9.0 × 1.4 mm pour avaler la couronne de vis du panel
+ * - Coupelle centrale (appui aimant à 1.0 mm du dos + rebord de centrage 0.3 mm, paroi 1.4 mm → Ø ext 6.0 mm)
+ *   pour que l'aimant Ø 3×1 mm affleure au dos (z = 0) et rentre au contact de la tête de vis
  */
 export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   shape: 'circle',
@@ -116,16 +117,18 @@ export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   depthClearance: 0.2,
   edgeOffset: 4.5,
   counterboreEnabled: true,
-  counterboreDiameter: 10.0,
+  counterboreDiameter: 9.0,
   counterboreDepth: 1.4,
-  magnetRecessDepth: 0.25,
+  magnetSeatDepth: 1.0,
+  magnetRecessDepth: 0.3,
+  magnetCupWall: 1.4,
 };
 
 /** Profondeur / hauteur de marquage par défaut selon le mode (mm) */
 export const DEFAULT_MARKING_DEPTH: Record<MarkingMode, number> = {
   inlay: 0.45,
-  deboss: 0.6,
-  emboss: 0.6,
+  deboss: 0.4,
+  emboss: 0.4,
 };
 
 function makeBasePlate(): PlateConfig {

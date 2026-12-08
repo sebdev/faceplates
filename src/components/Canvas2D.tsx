@@ -31,6 +31,7 @@ import {
   getGraphicBounds,
   getGridOrigin,
   getMagnetCounterborePolygon,
+  getMagnetCupOuterPolygon,
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
   getModuleSpan,
@@ -1324,6 +1325,8 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             const d = polygonsToSvgPath([poly]);
             const cbPoly = getMagnetCounterborePolygon(mag);
             const cbD = cbPoly ? polygonsToSvgPath([cbPoly]) : null;
+            const cupPoly = getMagnetCupOuterPolygon(mag);
+            const cupD = cupPoly ? polygonsToSvgPath([cupPoly]) : null;
             const strokeColor =
               diag?.severity === 'error'
                 ? '#ef4444'
@@ -1369,6 +1372,15 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
                     strokeOpacity={isSelected ? 0.9 : 0.7}
                     strokeWidth={isSelected ? 0.5 : 0.35}
                     strokeDasharray="1.5 0.9"
+                  />
+                )}
+                {cupD && (
+                  <path
+                    d={cupD}
+                    fill="none"
+                    stroke={isSelected ? '#ffffff' : strokeColor}
+                    strokeOpacity={0.65}
+                    strokeWidth={0.3}
                   />
                 )}
                 <path

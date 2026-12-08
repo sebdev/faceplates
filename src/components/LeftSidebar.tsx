@@ -16,7 +16,7 @@ import { MODULE_CATALOG } from '../data/modules';
 import { PLATE_PRESETS } from '../data/presets';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab, GraphicElement } from '../types/project';
-import { getMagnetSteppedDepths } from '../utils/geometry2d';
+import { getMagnetCupOuterDiameter, getMagnetSteppedDepths } from '../utils/geometry2d';
 import { ModuleThumbnail } from './ModuleHardwareSvg';
 import { NumberInput } from './NumberInput';
 
@@ -618,15 +618,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   store.updateMagnetDefaults(
                     {
                       counterboreEnabled: e.target.checked,
-                      counterboreDiameter: magnetDefaults.counterboreDiameter ?? 10.0,
+                      counterboreDiameter: magnetDefaults.counterboreDiameter ?? 9.0,
                       counterboreDepth: magnetDefaults.counterboreDepth ?? 1.4,
-                      magnetRecessDepth: magnetDefaults.magnetRecessDepth ?? 0.25,
+                      magnetSeatDepth: magnetDefaults.magnetSeatDepth ?? 1.0,
+                      magnetRecessDepth: magnetDefaults.magnetRecessDepth ?? 0.3,
+                      magnetCupWall: magnetDefaults.magnetCupWall ?? 1.4,
                     },
                     true
                   )
                 }
               />
-              <span>Lamage collerette de vis (poche étagée)</span>
+              <span>Lamage collerette + coupelle aimant</span>
             </label>
 
             {magnetDefaults.counterboreEnabled && (
@@ -637,7 +639,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     step={0.1}
                     min={4}
                     max={14}
-                    value={magnetDefaults.counterboreDiameter ?? 10.0}
+                    value={magnetDefaults.counterboreDiameter ?? 9.0}
                     onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
                   />
                 </div>
@@ -651,14 +653,34 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     onChange={(v) => store.updateMagnetDefaults({ counterboreDepth: v }, true)}
                   />
                 </div>
-                <div className="field" style={{ gridColumn: '1 / -1' }}>
-                  <label>Encoche centrage aimant au fond (mm)</label>
+                <div className="field">
+                  <label>Appui aimant (mm)</label>
+                  <NumberInput
+                    step={0.05}
+                    min={0.2}
+                    max={3}
+                    value={magnetDefaults.magnetSeatDepth ?? magnetDefaults.depth}
+                    onChange={(v) => store.updateMagnetDefaults({ magnetSeatDepth: v }, true)}
+                  />
+                </div>
+                <div className="field">
+                  <label>Rebord centrage (mm)</label>
                   <NumberInput
                     step={0.05}
                     min={0}
-                    max={1.5}
-                    value={magnetDefaults.magnetRecessDepth ?? 0.25}
+                    max={1.2}
+                    value={magnetDefaults.magnetRecessDepth ?? 0.3}
                     onChange={(v) => store.updateMagnetDefaults({ magnetRecessDepth: v }, true)}
+                  />
+                </div>
+                <div className="field" style={{ gridColumn: '1 / -1' }}>
+                  <label>Paroi coupelle vers l’extérieur (mm)</label>
+                  <NumberInput
+                    step={0.1}
+                    min={0.4}
+                    max={3.0}
+                    value={magnetDefaults.magnetCupWall ?? 1.4}
+                    onChange={(v) => store.updateMagnetDefaults({ magnetCupWall: v }, true)}
                   />
                 </div>
               </div>
@@ -673,27 +695,38 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   ? `Ø ${(magnetDefaults.diameter + magnetDefaults.xyClearance).toFixed(2)} mm`
                   : `${(magnetDefaults.width + magnetDefaults.xyClearance).toFixed(2)} × ${(magnetDefaults.height + magnetDefaults.xyClearance).toFixed(2)} mm`;
               if (depths.counterboreEnabled) {
-                const cbDia = magnetDefaults.counterboreDiameter ?? 10.0;
-                const magnetInCrown = Math.max(0, magnetDefaults.depth - depths.recessDepth);
+                const cbDia = magnetDefaults.counterboreDiameter ?? 9.0;
+                const cupOuter = getMagnetCupOuterDiameter(magnetDefaults);
+                const flushOffset = Number((magnetDefaults.depth - depths.seatDepth).toFixed(2));
+                const wallLamage = Number((plate.thickness - depths.counterboreDepth).toFixed(2));
+                const wallCenter = Number((plate.thickness - depths.seatDepth).toFixed(2));
                 return (
                   <div>
-                    Lamage collerette :{' '}
+                    Lamage :{' '}
                     <strong>
                       Ø {cbDia.toFixed(1)} × {depths.counterboreDepth.toFixed(2)} mm
                     </strong>
                     <br />
-                    Encoche aimant :{' '}
+                    Coupelle :{' '}
                     <strong>
-                      {innerLabel} × +{depths.recessDepth.toFixed(2)} mm
+                      {innerLabel}
+                      {cupOuter ? ` (ext. Ø ${cupOuter.toFixed(1)})` : ''}
                     </strong>{' '}
-                    (tot. {depths.totalDepth.toFixed(2)} mm).
+                    — appui à <strong>{depths.seatDepth.toFixed(2)} mm</strong>, rebord{' '}
+                    <strong>{depths.lipHeight.toFixed(2)} mm</strong>.
                     <br />
-                    Aimant dans la couronne :{' '}
-                    <strong>{magnetInCrown.toFixed(2)} mm</strong>.
+                    Aimant :{' '}
+                    <strong>
+                      {Math.abs(flushOffset) < 0.01
+                        ? 'affleure au dos (0.00 mm)'
+                        : flushOffset > 0
+                          ? `dépasse de +${flushOffset.toFixed(2)} mm`
+                          : `en retrait de ${Math.abs(flushOffset).toFixed(2)} mm`}
+                    </strong>
+                    .
                     <br />
-                    Paroi restante :{' '}
-                    <strong>{(plate.thickness - depths.totalDepth).toFixed(2)} mm</strong> (plaque{' '}
-                    {plate.thickness} mm).
+                    Paroi restante : <strong>{wallLamage.toFixed(2)} mm</strong> (lamage) /{' '}
+                    <strong>{wallCenter.toFixed(2)} mm</strong> (centre).
                   </div>
                 );
               }

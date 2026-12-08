@@ -420,13 +420,51 @@ export function getMagnetPocketPolygon(magnet: MagnetPocket): Pt2[] {
 }
 
 /**
- * Polygone 2D du lamage extérieur (collerette de vis Switchology Ø 8×1 mm) si activé.
+ * Polygone 2D du lamage extérieur (collerette de vis Switchology) si activé.
  */
 export function getMagnetCounterborePolygon(magnet: MagnetPocket): Pt2[] | null {
   if (!magnet.counterboreEnabled) return null;
-  const dia = magnet.counterboreDiameter ?? 10.0;
+  const dia = magnet.counterboreDiameter ?? 9.0;
   if (dia <= 0.5) return null;
   return circlePolygon(magnet.x, magnet.y, dia / 2, 40);
+}
+
+/** Épaisseur de paroi par défaut (mm) du rebord de la coupelle centrale porte-aimant */
+export const MAGNET_CUP_WALL = 1.4;
+
+/**
+ * Diamètre extérieur (mm) de la coupelle centrale porte-aimant en mode lamage.
+ * Retourne null si le lamage est désactivé ou trop étroit pour loger une coupelle.
+ */
+export function getMagnetCupOuterDiameter(magnet: {
+  shape: 'circle' | 'rect';
+  diameter: number;
+  width: number;
+  height: number;
+  xyClearance: number;
+  counterboreEnabled?: boolean;
+  counterboreDiameter?: number;
+  magnetCupWall?: number;
+}): number | null {
+  if (!magnet.counterboreEnabled) return null;
+  const cbDia = magnet.counterboreDiameter ?? 9.0;
+  const wall = Math.max(0.4, magnet.magnetCupWall ?? MAGNET_CUP_WALL);
+  const innerSpan =
+    magnet.shape === 'circle'
+      ? magnet.diameter + magnet.xyClearance
+      : Math.hypot(magnet.width + magnet.xyClearance, magnet.height + magnet.xyClearance);
+  const desiredOuter = innerSpan + 2 * wall;
+  if (desiredOuter >= cbDia - 0.6) return null;
+  return Number(desiredOuter.toFixed(2));
+}
+
+/**
+ * Polygone 2D du bord extérieur de la coupelle centrale porte-aimant (mm, coordonnées plaque).
+ */
+export function getMagnetCupOuterPolygon(magnet: MagnetPocket): Pt2[] | null {
+  const outerDia = getMagnetCupOuterDiameter(magnet);
+  if (!outerDia) return null;
+  return circlePolygon(magnet.x, magnet.y, outerDia / 2, 36);
 }
 
 export interface PolyGroup {
@@ -783,36 +821,45 @@ export function polygonsToSvgPath(polys: Pt2[][]): string {
 
 export interface MagnetSteppedDepths {
   counterboreEnabled: boolean;
-  counterboreDepth: number; // mm (0 si désactivé)
-  recessDepth: number;      // mm (profondeur supplémentaire de l'encoche aimant au fond du lamage)
-  totalDepth: number;       // mm (profondeur maximale usinée depuis z = 0)
+  counterboreDepth: number; // profondeur lamage extérieur depuis z = 0 (ex: 1.4 mm)
+  seatDepth: number;        // profondeur de la face d'appui de l'aimant depuis z = 0 (ex: 1.0 mm)
+  lipHeight: number;        // hauteur du rebord de centrage de la coupelle (ex: 0.3 mm ; 0 = plot plat)
+  cupBottomZ: number;       // distance du bord inférieur de la coupelle depuis z = 0 (ex: 0.7 mm)
+  totalDepth: number;       // profondeur maximale creusée depuis z = 0 = max(counterboreDepth, seatDepth)
 }
 
 /**
- * Calcule les profondeurs d'usinage d'une poche d'aimant (mode simple ou poche étagée avec lamage).
+ * Calcule les profondeurs d'usinage d'une poche d'aimant (mode simple ou lamage + coupelle porte-aimant).
  */
 export function getMagnetSteppedDepths(mag: {
   depth: number;
   depthClearance: number;
   counterboreEnabled?: boolean;
   counterboreDepth?: number;
+  magnetSeatDepth?: number;
   magnetRecessDepth?: number;
 }): MagnetSteppedDepths {
   if (mag.counterboreEnabled) {
     const counterboreDepth = Math.max(0.1, mag.counterboreDepth ?? 1.4);
-    const recessDepth = Math.max(0, mag.magnetRecessDepth ?? 0.25);
+    const seatDepth = Math.max(0.1, mag.magnetSeatDepth ?? mag.depth);
+    const lipHeight = Math.max(0, Math.min(seatDepth, mag.magnetRecessDepth ?? 0.3));
+    const cupBottomZ = Math.max(0, seatDepth - lipHeight);
     return {
       counterboreEnabled: true,
       counterboreDepth,
-      recessDepth,
-      totalDepth: counterboreDepth + recessDepth,
+      seatDepth,
+      lipHeight,
+      cupBottomZ,
+      totalDepth: Math.max(counterboreDepth, seatDepth),
     };
   }
   const totalDepth = Math.max(0.1, mag.depth + mag.depthClearance);
   return {
     counterboreEnabled: false,
     counterboreDepth: 0,
-    recessDepth: totalDepth,
+    seatDepth: totalDepth,
+    lipHeight: totalDepth,
+    cupBottomZ: 0,
     totalDepth,
   };
 }
@@ -825,6 +872,7 @@ export function getMagnetPocketDepth(mag: {
   depthClearance: number;
   counterboreEnabled?: boolean;
   counterboreDepth?: number;
+  magnetSeatDepth?: number;
   magnetRecessDepth?: number;
 }): number {
   return getMagnetSteppedDepths(mag).totalDepth;
@@ -885,7 +933,7 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
         ? (mag.diameter + mag.xyClearance) / 2
         : Math.hypot(mag.width + mag.xyClearance, mag.height + mag.xyClearance) / 2;
     const magRadius = mag.counterboreEnabled
-      ? Math.max(innerRadius, (mag.counterboreDiameter ?? 10.0) / 2)
+      ? Math.max(innerRadius, (mag.counterboreDiameter ?? 9.0) / 2)
       : innerRadius;
 
     if (remainingWall <= 0.05) {
@@ -988,7 +1036,9 @@ export function generateAutoMagnets(project: FaceplateProject): MagnetPocket[] {
     counterboreEnabled: magnetDefaults.counterboreEnabled,
     counterboreDiameter: magnetDefaults.counterboreDiameter,
     counterboreDepth: magnetDefaults.counterboreDepth,
+    magnetSeatDepth: magnetDefaults.magnetSeatDepth,
     magnetRecessDepth: magnetDefaults.magnetRecessDepth,
+    magnetCupWall: magnetDefaults.magnetCupWall,
   }));
 
   // Filtrer uniquement ceux qui ne rentrent pas en collision directe avec un trou existant

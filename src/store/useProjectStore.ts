@@ -49,14 +49,13 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
   });
 
   // Migration transparente : active/met à jour le lamage collerette Switchology
-  // (Ø 10.0 × 1.4 mm + encoche aimant Ø 3.2 mm × 0.25 mm) sur les projets existants
-  // qui utilisaient encore l'ancien défaut (absent ou 8.6 × 1.1 mm / jeu XY 0.35 mm).
+  // (Ø 9.0 × 1.4 mm + coupelle aimant Ø 3.2 mm, appui 1.0 mm, rebord 0.3 mm) sur les projets existants.
   const rawDefaults = project.magnetDefaults ?? DEFAULT_MAGNET_DEFAULTS;
   const needsCounterboreInit = rawDefaults.counterboreEnabled === undefined;
   const isPrevCounterboreDefault =
     rawDefaults.counterboreEnabled === true &&
-    rawDefaults.counterboreDiameter === 8.6 &&
-    rawDefaults.counterboreDepth === 1.1;
+    ((rawDefaults.counterboreDiameter === 8.6 && rawDefaults.counterboreDepth === 1.1) ||
+      (rawDefaults.magnetSeatDepth === undefined && rawDefaults.counterboreDiameter === 10.0));
 
   const magnetDefaults: MagnetDefaults = {
     ...DEFAULT_MAGNET_DEFAULTS,
@@ -74,7 +73,12 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
     counterboreDepth: isPrevCounterboreDefault
       ? DEFAULT_MAGNET_DEFAULTS.counterboreDepth
       : (rawDefaults.counterboreDepth ?? DEFAULT_MAGNET_DEFAULTS.counterboreDepth),
-    magnetRecessDepth: rawDefaults.magnetRecessDepth ?? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth,
+    magnetSeatDepth: rawDefaults.magnetSeatDepth ?? DEFAULT_MAGNET_DEFAULTS.magnetSeatDepth,
+    magnetRecessDepth:
+      rawDefaults.magnetSeatDepth === undefined && rawDefaults.magnetRecessDepth === 0.25
+        ? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth
+        : (rawDefaults.magnetRecessDepth ?? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth),
+    magnetCupWall: rawDefaults.magnetCupWall ?? DEFAULT_MAGNET_DEFAULTS.magnetCupWall,
   };
 
   const magnets = (project.magnets ?? []).map((mag) => {
@@ -85,19 +89,38 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
         counterboreEnabled: magnetDefaults.counterboreEnabled,
         counterboreDiameter: magnetDefaults.counterboreDiameter,
         counterboreDepth: magnetDefaults.counterboreDepth,
+        magnetSeatDepth: magnetDefaults.magnetSeatDepth,
         magnetRecessDepth: magnetDefaults.magnetRecessDepth,
+        magnetCupWall: magnetDefaults.magnetCupWall,
       };
     }
     if (
       mag.counterboreEnabled === true &&
-      mag.counterboreDiameter === 8.6 &&
-      mag.counterboreDepth === 1.1
+      ((mag.counterboreDiameter === 8.6 && mag.counterboreDepth === 1.1) ||
+        (mag.magnetSeatDepth === undefined && mag.counterboreDiameter === 10.0))
     ) {
       return {
         ...mag,
         xyClearance: mag.xyClearance === 0.35 ? DEFAULT_MAGNET_DEFAULTS.xyClearance : mag.xyClearance,
         counterboreDiameter: DEFAULT_MAGNET_DEFAULTS.counterboreDiameter,
         counterboreDepth: DEFAULT_MAGNET_DEFAULTS.counterboreDepth,
+        magnetSeatDepth: mag.magnetSeatDepth ?? DEFAULT_MAGNET_DEFAULTS.magnetSeatDepth,
+        magnetRecessDepth:
+          mag.magnetSeatDepth === undefined && mag.magnetRecessDepth === 0.25
+            ? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth
+            : (mag.magnetRecessDepth ?? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth),
+        magnetCupWall: mag.magnetCupWall ?? DEFAULT_MAGNET_DEFAULTS.magnetCupWall,
+      };
+    }
+    if (mag.magnetSeatDepth === undefined || mag.magnetCupWall === undefined) {
+      return {
+        ...mag,
+        magnetSeatDepth: mag.magnetSeatDepth ?? magnetDefaults.magnetSeatDepth,
+        magnetRecessDepth:
+          mag.magnetSeatDepth === undefined && mag.magnetRecessDepth === 0.25
+            ? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth
+            : (mag.magnetRecessDepth ?? magnetDefaults.magnetRecessDepth),
+        magnetCupWall: mag.magnetCupWall ?? magnetDefaults.magnetCupWall,
       };
     }
     return mag;
@@ -1106,7 +1129,9 @@ export function useProjectStore() {
           counterboreEnabled: d.counterboreEnabled,
           counterboreDiameter: d.counterboreDiameter,
           counterboreDepth: d.counterboreDepth,
+          magnetSeatDepth: d.magnetSeatDepth,
           magnetRecessDepth: d.magnetRecessDepth,
+          magnetCupWall: d.magnetCupWall,
         };
         return { ...p, magnets: [...p.magnets, mag] };
       });
@@ -1153,7 +1178,9 @@ export function useProjectStore() {
               counterboreEnabled: magnetDefaults.counterboreEnabled,
               counterboreDiameter: magnetDefaults.counterboreDiameter,
               counterboreDepth: magnetDefaults.counterboreDepth,
+              magnetSeatDepth: magnetDefaults.magnetSeatDepth,
               magnetRecessDepth: magnetDefaults.magnetRecessDepth,
+              magnetCupWall: magnetDefaults.magnetCupWall,
             }))
           : p.magnets;
         return { ...p, magnetDefaults, magnets };
