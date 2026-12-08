@@ -2,6 +2,7 @@ import {
   FaceplateProject,
   Filament,
   MagnetDefaults,
+  MarkingMode,
   PlateConfig,
 } from '../types/project';
 import { generateAutoMagnets, getGridCellCenter } from '../utils/geometry2d';
@@ -100,7 +101,7 @@ export const DEFAULT_FILAMENTS: Filament[] = [
   { id: 'fil-cyan', name: 'PLA Cyan Instrument', color: '#38bdf8' },
 ];
 
-/** Aimants Ø 3 mm × 1 mm d'épaisseur par défaut (jeu XY +0.35 mm adapté au retrait FDM sur petits alésages) */
+/** Aimants Ø 3 mm × 1 mm d'épaisseur par défaut (jeu XY +0.35 mm, jeu prof. +0.20 mm) */
 export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   shape: 'circle',
   diameter: 3.0,
@@ -110,6 +111,13 @@ export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   xyClearance: 0.35,
   depthClearance: 0.2,
   edgeOffset: 4.5,
+};
+
+/** Profondeur / hauteur de marquage par défaut selon le mode (mm) */
+export const DEFAULT_MARKING_DEPTH: Record<MarkingMode, number> = {
+  inlay: 0.45,
+  deboss: 0.6,
+  emboss: 0.6,
 };
 
 function makeBasePlate(): PlateConfig {
@@ -128,7 +136,7 @@ function makeBasePlate(): PlateConfig {
     printTolerance: 0.2,
     baseFilamentId: 'fil-base',
     markingMode: 'inlay',
-    markingDepth: 0.45,
+    markingDepth: DEFAULT_MARKING_DEPTH.inlay,
     flipFaceDownExport: false,
   };
 }

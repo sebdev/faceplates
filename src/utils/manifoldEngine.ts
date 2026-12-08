@@ -8,6 +8,7 @@ import manifoldWasmUrl from 'manifold-3d/manifold.wasm?url';
 import { FaceplateProject } from '../types/project';
 import { preloadAllFonts, Pt2 } from './fontEngine';
 import {
+  getMagnetPocketDepth,
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
   graphicToPolyGroups2D,
@@ -247,7 +248,7 @@ export async function buildPlate3D(
         const poly = toCenteredPolygons([getMagnetPocketPolygon(mag)], W, H, true);
         if (poly.length === 0) continue;
         const magCS = track(new CS(poly, 'Positive'));
-        const pocketDepth = Math.min(T + 0.2, Math.max(0.2, mag.depth + mag.depthClearance));
+        const pocketDepth = Math.min(T + 0.2, getMagnetPocketDepth(mag));
         // Déborde de -0.25 en Z négatif pour éviter toute face coplanaire
         const pocketSolid = track(magCS.extrude(pocketDepth + 0.25).translate(0, 0, -0.25));
         magnetSolids.push(pocketSolid);

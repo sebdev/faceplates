@@ -16,6 +16,7 @@ import { MODULE_CATALOG } from '../data/modules';
 import { PLATE_PRESETS } from '../data/presets';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab, GraphicElement } from '../types/project';
+import { getMagnetPocketDepth } from '../utils/geometry2d';
 import { ModuleThumbnail } from './ModuleHardwareSvg';
 import { NumberInput } from './NumberInput';
 
@@ -47,7 +48,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         x: cx,
         y: cy,
         text: 'LABEL',
-        fontSize: 3.4,
+        fontSize: 3.7,
         fontId: 'barlow',
         letterSpacing: 0.25,
         align: 'center',
@@ -535,7 +536,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <label>Épaisseur (mm)</label>
                 <NumberInput
                   step={0.1}
-                  min={0.5}
+                  min={0.2}
                   max={5}
                   value={magnetDefaults.depth}
                   onChange={(v) => store.updateMagnetDefaults({ depth: v }, true)}
@@ -568,7 +569,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <label>Épaisseur (mm)</label>
                 <NumberInput
                   step={0.1}
-                  min={0.5}
+                  min={0.2}
                   max={5}
                   value={magnetDefaults.depth}
                   onChange={(v) => store.updateMagnetDefaults({ depth: v }, true)}
@@ -601,20 +602,25 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </div>
 
           <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
-            <div>
-              Poche usinée :{' '}
-              <strong>
-                Ø {(magnetDefaults.diameter + magnetDefaults.xyClearance).toFixed(2)} mm
-              </strong>{' '}
-              × prof.{' '}
-              <strong>{(magnetDefaults.depth + magnetDefaults.depthClearance).toFixed(2)} mm</strong>.
-              <br />
-              Paroi restante :{' '}
-              <strong>
-                {(plate.thickness - (magnetDefaults.depth + magnetDefaults.depthClearance)).toFixed(2)} mm
-              </strong>{' '}
-              (sur plaque {plate.thickness} mm).
-            </div>
+            {(() => {
+              const pocketDepth = getMagnetPocketDepth(magnetDefaults);
+              return (
+                <div>
+                  Poche usinée :{' '}
+                  <strong>
+                    {magnetDefaults.shape === 'circle'
+                      ? `Ø ${(magnetDefaults.diameter + magnetDefaults.xyClearance).toFixed(2)} mm`
+                      : `${(magnetDefaults.width + magnetDefaults.xyClearance).toFixed(2)} × ${(magnetDefaults.height + magnetDefaults.xyClearance).toFixed(2)} mm`}
+                  </strong>{' '}
+                  × prof.{' '}
+                  <strong>{pocketDepth.toFixed(2)} mm</strong>.
+                  <br />
+                  Paroi restante :{' '}
+                  <strong>{(plate.thickness - pocketDepth).toFixed(2)} mm</strong> (sur plaque{' '}
+                  {plate.thickness} mm).
+                </div>
+              );
+            })()}
           </div>
         </div>
 

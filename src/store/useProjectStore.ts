@@ -3,6 +3,7 @@ import {
   createEmptyProject,
   createFA18Preset,
   createStarCitizenPreset,
+  DEFAULT_MARKING_DEPTH,
   PLATE_PRESETS,
 } from '../data/presets';
 import {
@@ -402,7 +403,18 @@ export function useProjectStore() {
   const updatePlate = useCallback(
     (patch: Partial<PlateConfig>) => {
       commit((p) => {
-        const plate = { ...p.plate, ...patch };
+        const nextPatch = { ...patch };
+        if (
+          nextPatch.markingMode !== undefined &&
+          nextPatch.markingMode !== p.plate.markingMode &&
+          nextPatch.markingDepth === undefined
+        ) {
+          const prevDefault = DEFAULT_MARKING_DEPTH[p.plate.markingMode];
+          if (Math.abs(p.plate.markingDepth - prevDefault) < 1e-6) {
+            nextPatch.markingDepth = DEFAULT_MARKING_DEPTH[nextPatch.markingMode];
+          }
+        }
+        const plate = { ...p.plate, ...nextPatch };
         // Recalculer automatiquement les positions des modules verrouillés sur la grille (y compris multi-slots)
         const modules = p.modules.map((m) => {
           if (!m.gridLocked) return m;
@@ -1007,7 +1019,7 @@ export function useProjectStore() {
         x: posMap[position].x,
         y: posMap[position].y,
         text,
-        fontSize: 3.2,
+        fontSize: 3.7,
         fontId: 'barlow',
         letterSpacing: 0.25,
         align: 'center',

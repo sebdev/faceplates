@@ -771,6 +771,14 @@ export function polygonsToSvgPath(polys: Pt2[][]): string {
     .join(' ');
 }
 
+/**
+ * Profondeur réellement usinée au dos de la plaque pour la poche d'aimant (mm).
+ * Correspond à l'épaisseur de l'aimant (+ éventuel jeu de profondeur optionnel).
+ */
+export function getMagnetPocketDepth(mag: { depth: number; depthClearance: number }): number {
+  return Math.max(0.1, mag.depth + mag.depthClearance);
+}
+
 export interface MagnetDiagnostic {
   magnetId: string;
   severity: 'ok' | 'warning' | 'error';
@@ -807,7 +815,7 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
     const messages: string[] = [];
     let severity: 'ok' | 'warning' | 'error' = 'ok';
 
-    const pocketDepth = mag.depth + mag.depthClearance;
+    const pocketDepth = getMagnetPocketDepth(mag);
     const remainingWall = Number((plate.thickness - pocketDepth).toFixed(2));
     const magRadius =
       mag.shape === 'circle'
