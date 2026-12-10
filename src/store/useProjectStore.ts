@@ -79,6 +79,8 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
         ? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth
         : (rawDefaults.magnetRecessDepth ?? DEFAULT_MAGNET_DEFAULTS.magnetRecessDepth),
     magnetCupWall: rawDefaults.magnetCupWall ?? DEFAULT_MAGNET_DEFAULTS.magnetCupWall,
+    perimeterCounterbores:
+      rawDefaults.perimeterCounterbores ?? DEFAULT_MAGNET_DEFAULTS.perimeterCounterbores,
   };
 
   const magnets = (project.magnets ?? []).map((mag) => {

@@ -202,6 +202,7 @@ export interface MagnetDefaults {
   magnetSeatDepth?: number;
   magnetRecessDepth?: number;
   magnetCupWall?: number;
+  perimeterCounterbores?: boolean; // demi-collerettes sur les bords + quarts aux 4 coins (sans coupelle aimant)
 }
 
 export interface FaceplateProject {

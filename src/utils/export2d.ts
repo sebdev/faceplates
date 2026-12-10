@@ -4,6 +4,8 @@ import {
   getMagnetCounterborePolygon,
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
+  getPerimeterCounterborePolygon,
+  getPerimeterCounterbores,
   graphicToPolygons2D,
   polygonsToSvgPath,
   roundedRectPolygon,
@@ -40,8 +42,9 @@ export async function buildSvg1To1(project: FaceplateProject): Promise<string> {
     .filter(Boolean)
     .join('\n');
 
-  const magnetPaths = magnets
-    .flatMap((mag) => {
+  const perimeterCbs = getPerimeterCounterbores(project);
+  const magnetPaths = [
+    ...magnets.flatMap((mag) => {
       const out: string[] = [];
       const cb = getMagnetCounterborePolygon(mag);
       if (cb) {
@@ -56,8 +59,12 @@ export async function buildSvg1To1(project: FaceplateProject): Promise<string> {
         );
       }
       return out;
-    })
-    .join('\n');
+    }),
+    ...perimeterCbs.map(
+      (pcb) =>
+        `    <path d="${polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])}" fill="none" stroke="#6366f1" stroke-width="0.15" stroke-dasharray="1.4 0.8" />`
+    ),
+  ].join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">
@@ -133,13 +140,16 @@ export async function buildDxf(project: FaceplateProject): Promise<string> {
     }
   }
 
-  // Poches aimants au dos (+ lamages collerette)
+  // Poches aimants au dos (+ lamages collerette internes et périphériques)
   for (const mag of magnets) {
     const cb = getMagnetCounterborePolygon(mag);
     if (cb) {
       entities.push(dxfPolyline(cb, 'MAGNETS_BACK', H));
     }
     entities.push(dxfPolyline(getMagnetPocketPolygon(mag), 'MAGNETS_BACK', H));
+  }
+  for (const pcb of getPerimeterCounterbores(project)) {
+    entities.push(dxfPolyline(getPerimeterCounterborePolygon(pcb), 'MAGNETS_BACK', H));
   }
 
   const layers = [

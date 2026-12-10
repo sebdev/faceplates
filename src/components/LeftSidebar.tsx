@@ -16,7 +16,11 @@ import { MODULE_CATALOG } from '../data/modules';
 import { PLATE_PRESETS } from '../data/presets';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab, GraphicElement } from '../types/project';
-import { getMagnetCupOuterDiameter, getMagnetSteppedDepths } from '../utils/geometry2d';
+import {
+  getMagnetCupOuterDiameter,
+  getMagnetSteppedDepths,
+  getPerimeterCounterbores,
+} from '../utils/geometry2d';
 import { ModuleThumbnail } from './ModuleHardwareSvg';
 import { NumberInput } from './NumberInput';
 
@@ -632,58 +636,77 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             </label>
 
             {magnetDefaults.counterboreEnabled && (
-              <div className="field-grid">
-                <div className="field">
-                  <label>Ø Lamage (mm)</label>
-                  <NumberInput
-                    step={0.1}
-                    min={4}
-                    max={14}
-                    value={magnetDefaults.counterboreDiameter ?? 9.0}
-                    onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
-                  />
+              <>
+                {plate.gridEnabled && (
+                  <label className="checkbox-row" style={{ marginBottom: 8, marginLeft: 4 }}>
+                    <input
+                      type="checkbox"
+                      checked={magnetDefaults.perimeterCounterbores !== false}
+                      onChange={(e) =>
+                        store.updateMagnetDefaults(
+                          { perimeterCounterbores: e.target.checked },
+                          false
+                        )
+                      }
+                    />
+                    <span>
+                      Bords & coins (demi/quarts de collerettes, sans aimant)
+                    </span>
+                  </label>
+                )}
+                <div className="field-grid">
+                  <div className="field">
+                    <label>Ø Lamage (mm)</label>
+                    <NumberInput
+                      step={0.1}
+                      min={4}
+                      max={14}
+                      value={magnetDefaults.counterboreDiameter ?? 9.0}
+                      onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Prof. Lamage (mm)</label>
+                    <NumberInput
+                      step={0.05}
+                      min={0.2}
+                      max={3}
+                      value={magnetDefaults.counterboreDepth ?? 1.4}
+                      onChange={(v) => store.updateMagnetDefaults({ counterboreDepth: v }, true)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Appui aimant (mm)</label>
+                    <NumberInput
+                      step={0.05}
+                      min={0.2}
+                      max={3}
+                      value={magnetDefaults.magnetSeatDepth ?? magnetDefaults.depth}
+                      onChange={(v) => store.updateMagnetDefaults({ magnetSeatDepth: v }, true)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Rebord centrage (mm)</label>
+                    <NumberInput
+                      step={0.05}
+                      min={0}
+                      max={1.2}
+                      value={magnetDefaults.magnetRecessDepth ?? 0.3}
+                      onChange={(v) => store.updateMagnetDefaults({ magnetRecessDepth: v }, true)}
+                    />
+                  </div>
+                  <div className="field" style={{ gridColumn: '1 / -1' }}>
+                    <label>Paroi coupelle vers l’extérieur (mm)</label>
+                    <NumberInput
+                      step={0.1}
+                      min={0.4}
+                      max={3.0}
+                      value={magnetDefaults.magnetCupWall ?? 1.4}
+                      onChange={(v) => store.updateMagnetDefaults({ magnetCupWall: v }, true)}
+                    />
+                  </div>
                 </div>
-                <div className="field">
-                  <label>Prof. Lamage (mm)</label>
-                  <NumberInput
-                    step={0.05}
-                    min={0.2}
-                    max={3}
-                    value={magnetDefaults.counterboreDepth ?? 1.4}
-                    onChange={(v) => store.updateMagnetDefaults({ counterboreDepth: v }, true)}
-                  />
-                </div>
-                <div className="field">
-                  <label>Appui aimant (mm)</label>
-                  <NumberInput
-                    step={0.05}
-                    min={0.2}
-                    max={3}
-                    value={magnetDefaults.magnetSeatDepth ?? magnetDefaults.depth}
-                    onChange={(v) => store.updateMagnetDefaults({ magnetSeatDepth: v }, true)}
-                  />
-                </div>
-                <div className="field">
-                  <label>Rebord centrage (mm)</label>
-                  <NumberInput
-                    step={0.05}
-                    min={0}
-                    max={1.2}
-                    value={magnetDefaults.magnetRecessDepth ?? 0.3}
-                    onChange={(v) => store.updateMagnetDefaults({ magnetRecessDepth: v }, true)}
-                  />
-                </div>
-                <div className="field" style={{ gridColumn: '1 / -1' }}>
-                  <label>Paroi coupelle vers l’extérieur (mm)</label>
-                  <NumberInput
-                    step={0.1}
-                    min={0.4}
-                    max={3.0}
-                    value={magnetDefaults.magnetCupWall ?? 1.4}
-                    onChange={(v) => store.updateMagnetDefaults({ magnetCupWall: v }, true)}
-                  />
-                </div>
-              </div>
+              </>
             )}
           </div>
 
@@ -700,12 +723,19 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 const flushOffset = Number((magnetDefaults.depth - depths.seatDepth).toFixed(2));
                 const wallLamage = Number((plate.thickness - depths.counterboreDepth).toFixed(2));
                 const wallCenter = Number((plate.thickness - depths.seatDepth).toFixed(2));
+                const perimCount = getPerimeterCounterbores(project).length;
                 return (
                   <div>
                     Lamage :{' '}
                     <strong>
                       Ø {cbDia.toFixed(1)} × {depths.counterboreDepth.toFixed(2)} mm
                     </strong>
+                    {perimCount > 0 && (
+                      <>
+                        {' '}
+                        (+ <strong>{perimCount}</strong> bords/coins)
+                      </>
+                    )}
                     <br />
                     Coupelle :{' '}
                     <strong>

@@ -467,6 +467,51 @@ export function getMagnetCupOuterPolygon(magnet: MagnetPocket): Pt2[] | null {
   return circlePolygon(magnet.x, magnet.y, outerDia / 2, 36);
 }
 
+export interface PerimeterCounterbore {
+  x: number;
+  y: number;
+  diameter: number;
+  depth: number;
+  kind: 'corner' | 'edge';
+}
+
+/**
+ * Calcule les dégagements de collerettes périphériques (demi-collerettes sur les bords
+ * et quarts de collerettes aux 4 coins de la grille Switchology), sans support d'aimant.
+ */
+export function getPerimeterCounterbores(project: FaceplateProject): PerimeterCounterbore[] {
+  const { plate, magnetDefaults } = project;
+  if (!plate.gridEnabled || !magnetDefaults.counterboreEnabled) return [];
+  if (magnetDefaults.perimeterCounterbores === false) return [];
+
+  const diameter = magnetDefaults.counterboreDiameter ?? 9.0;
+  const depth = Math.max(0.1, magnetDefaults.counterboreDepth ?? 1.4);
+  if (diameter <= 0.5) return [];
+
+  const { originX, originY } = getGridOrigin(plate);
+  const out: PerimeterCounterbore[] = [];
+
+  for (let c = 0; c <= plate.cols; c++) {
+    for (let r = 0; r <= plate.rows; r++) {
+      const isEdgeC = c === 0 || c === plate.cols;
+      const isEdgeR = r === 0 || r === plate.rows;
+      if (!isEdgeC && !isEdgeR) continue;
+      out.push({
+        x: Number((originX + c * plate.cellWidth).toFixed(2)),
+        y: Number((originY + r * plate.cellHeight).toFixed(2)),
+        diameter,
+        depth,
+        kind: isEdgeC && isEdgeR ? 'corner' : 'edge',
+      });
+    }
+  }
+  return out;
+}
+
+export function getPerimeterCounterborePolygon(cb: PerimeterCounterbore): Pt2[] {
+  return circlePolygon(cb.x, cb.y, cb.diameter / 2, 40);
+}
+
 export interface PolyGroup {
   polys: Pt2[][];
   /**

@@ -13,6 +13,8 @@ import {
   getMagnetPocketPolygon,
   getMagnetSteppedDepths,
   getModuleCutoutPolygons,
+  getPerimeterCounterborePolygon,
+  getPerimeterCounterbores,
   graphicToPolyGroups2D,
   roundedRectPolygon,
 } from './geometry2d';
@@ -243,8 +245,10 @@ export async function buildPlate3D(
       topClipCS = track(plateNetCS2D.intersect(topInsetCS));
     }
 
-    // 4. Poches d'aimants au dos (face z = 0) — mode simple ou lamage + coupelle porte-aimant
-    if (magnets.length > 0) {
+    // 4. Poches d'aimants au dos (face z = 0) — mode simple ou lamage + coupelle porte-aimant,
+    //    plus dégagements périphériques (demi-collerettes sur les bords et quarts aux 4 coins, sans coupelle aimant)
+    const perimeterCounterbores = getPerimeterCounterbores(project);
+    if (magnets.length > 0 || perimeterCounterbores.length > 0) {
       const magnetSolids: Manifold[] = [];
       for (const mag of magnets) {
         const depths = getMagnetSteppedDepths(mag);
@@ -303,6 +307,16 @@ export async function buildPlate3D(
           magnetSolids.push(pocketSolid);
         }
       }
+
+      // 4d. Dégagements périphériques pleins (demi-collerettes sur les bords, quarts aux 4 coins — sans coupelle aimant)
+      for (const pcb of perimeterCounterbores) {
+        const pcbPoly = toCenteredPolygons([getPerimeterCounterborePolygon(pcb)], W, H, true);
+        if (pcbPoly.length === 0) continue;
+        const pcbCS = track(new CS(pcbPoly, 'Positive'));
+        const pcbDepth = Math.min(T + 0.2, pcb.depth);
+        magnetSolids.push(track(pcbCS.extrude(pcbDepth + 0.25).translate(0, 0, -0.25)));
+      }
+
       if (magnetSolids.length > 0) {
         const allMagnets = track(MF.union(magnetSolids));
         plateSolid = track(plateSolid.subtract(allMagnets));

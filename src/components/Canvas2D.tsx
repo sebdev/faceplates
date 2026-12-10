@@ -35,6 +35,8 @@ import {
   getMagnetPocketPolygon,
   getModuleCutoutPolygons,
   getModuleSpan,
+  getPerimeterCounterborePolygon,
+  getPerimeterCounterbores,
   graphicToPolyGroups2D,
   isGridCellOccupied,
   isIntersectionInsideModule,
@@ -656,6 +658,9 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           <filter id="plate-shadow" x="-10%" y="-10%" width="120%" height="120%">
             <feDropShadow dx="0" dy="2.5" stdDeviation="3.5" floodColor="#000000" floodOpacity="0.65" />
           </filter>
+          <clipPath id="plate-outline-clip">
+            <path d={plateOutlinePath} />
+          </clipPath>
         </defs>
         <ModuleHardwareDefs idPrefix="hw" />
 
@@ -1315,6 +1320,23 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
               }}
             />
           )}
+
+        {/* Dégagements périphériques de collerettes (demis sur les bords, quarts aux 4 coins — sans aimant) */}
+        {shouldShowMagnets && (
+          <g clipPath="url(#plate-outline-clip)" pointerEvents="none">
+            {getPerimeterCounterbores(project).map((pcb, idx) => (
+              <path
+                key={`pcb-${idx}`}
+                d={polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])}
+                fill="rgba(99, 102, 241, 0.14)"
+                stroke="#818cf8"
+                strokeOpacity={0.75}
+                strokeWidth={0.35}
+                strokeDasharray="1.5 0.9"
+              />
+            ))}
+          </g>
+        )}
 
         {/* Poches d'aimants au dos (vue rayons X) */}
         {shouldShowMagnets &&
