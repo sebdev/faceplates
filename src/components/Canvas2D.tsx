@@ -168,7 +168,8 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   }, [activeTab]);
 
   const isControlPanelView = activeTab === 'builder' && showHardware && !showFaceplateInBuilder;
-  const shouldShowGraphics = activeTab !== 'builder' || showFaceplateInBuilder;
+  const shouldShowGraphics =
+    activeTab === 'designer' || (activeTab === 'builder' && showFaceplateInBuilder);
   const shouldShowMagnets = activeTab === 'magnets' || showMagnetsXray;
 
   const filamentMap = useMemo(() => {
@@ -1230,7 +1231,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         )}
 
         {/* Poignées d'édition de l'élément graphique sélectionné */}
-        {selectedGraphic && selectedGraphic.type === 'box' && (
+        {shouldShowGraphics && selectedGraphic && selectedGraphic.type === 'box' && (
           <g>
             <rect
               x={selectedGraphic.x}
@@ -1267,7 +1268,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           </g>
         )}
 
-        {selectedGraphic && selectedGraphic.type === 'radial' && (
+        {shouldShowGraphics && selectedGraphic && selectedGraphic.type === 'radial' && (
           <g pointerEvents="none">
             <circle
               cx={selectedGraphic.x}
@@ -1296,7 +1297,8 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           </g>
         )}
 
-        {selectedGraphic &&
+        {shouldShowGraphics &&
+          selectedGraphic &&
           (selectedGraphic.type === 'line' || selectedGraphic.type === 'arrow') && (
             <circle
               cx={selectedGraphic.x + (selectedGraphic as LineGraphic | ArrowGraphic).x2}

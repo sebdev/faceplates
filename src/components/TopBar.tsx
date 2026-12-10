@@ -91,18 +91,11 @@ export const TopBar: React.FC<TopBarProps> = ({
             1. Modules
           </button>
           <button
-            className={`tab-btn ${activeTab === 'designer' ? 'active' : ''}`}
-            onClick={() => onTabChange('designer')}
-          >
-            <PenTool size={14} />
-            2. Designer 2D
-          </button>
-          <button
             className={`tab-btn ${activeTab === 'magnets' ? 'active' : ''}`}
             onClick={() => onTabChange('magnets')}
           >
             <Magnet size={14} />
-            3. Aimants
+            2. Aimants
             {magnetErrorCount > 0 && (
               <span
                 style={{
@@ -116,6 +109,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                 {magnetErrorCount}
               </span>
             )}
+          </button>
+          <button
+            className={`tab-btn ${activeTab === 'designer' ? 'active' : ''}`}
+            onClick={() => onTabChange('designer')}
+          >
+            <PenTool size={14} />
+            3. Designer 2D
           </button>
           <button
             className={`tab-btn ${activeTab === 'preview3d' ? 'active' : ''}`}
