@@ -1321,34 +1321,36 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             />
           )}
 
-        {/* Trous traversants de collerettes (visibles en permanence sur la face avant en mode sans aimants) */}
-        <g clipPath="url(#plate-outline-clip)" pointerEvents="none">
-          {getPerimeterCounterbores(project)
-            .filter((pcb) => pcb.throughHole)
-            .map((pcb, idx) => (
-              <path
-                key={`pcb-thru-${idx}`}
-                d={polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])}
-                fill="#090d14"
-                stroke="#475569"
-                strokeWidth={0.35}
-              />
-            ))}
-          {project.magnets
-            .filter((m) => m.throughHoles)
-            .map((mag) => {
-              const holePoly = getMagnetCounterborePolygon(mag) ?? getMagnetPocketPolygon(mag);
-              return (
+        {/* Trous traversants de collerettes (visibles en Design 2D & Aimants, masqués en vue 1. Modules) */}
+        {activeTab !== 'builder' && (
+          <g clipPath="url(#plate-outline-clip)" pointerEvents="none">
+            {getPerimeterCounterbores(project)
+              .filter((pcb) => pcb.throughHole)
+              .map((pcb, idx) => (
                 <path
-                  key={`mag-thru-${mag.id}`}
-                  d={polygonsToSvgPath([holePoly])}
+                  key={`pcb-thru-${idx}`}
+                  d={polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])}
                   fill="#090d14"
                   stroke="#475569"
                   strokeWidth={0.35}
                 />
-              );
-            })}
-        </g>
+              ))}
+            {project.magnets
+              .filter((m) => m.throughHoles)
+              .map((mag) => {
+                const holePoly = getMagnetCounterborePolygon(mag) ?? getMagnetPocketPolygon(mag);
+                return (
+                  <path
+                    key={`mag-thru-${mag.id}`}
+                    d={polygonsToSvgPath([holePoly])}
+                    fill="#090d14"
+                    stroke="#475569"
+                    strokeWidth={0.35}
+                  />
+                );
+              })}
+          </g>
+        )}
 
         {/* Dégagements périphériques de collerettes (demis sur les bords, quarts aux 4 coins — sans aimant) */}
         {shouldShowMagnets && (
