@@ -1227,104 +1227,139 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           <label className="checkbox-row" style={{ marginTop: 8 }}>
             <input
               type="checkbox"
-              checked={!!selectedMagnet.counterboreEnabled}
+              checked={!!selectedMagnet.throughHoles}
               onChange={(e) =>
                 store.updateMagnet(selectedMagnet.id, {
-                  counterboreEnabled: e.target.checked,
+                  throughHoles: e.target.checked,
                   counterboreDiameter: selectedMagnet.counterboreDiameter ?? 9.0,
-                  counterboreDepth: selectedMagnet.counterboreDepth ?? 1.4,
-                  magnetSeatDepth: selectedMagnet.magnetSeatDepth ?? selectedMagnet.depth,
-                  magnetRecessDepth: selectedMagnet.magnetRecessDepth ?? 0.3,
-                  magnetCupWall: selectedMagnet.magnetCupWall ?? 1.4,
                 })
               }
             />
-            <span>Lamage + coupelle aimant</span>
+            <span>Trou traversant (sans aimant)</span>
           </label>
 
-          {selectedMagnet.counterboreEnabled && (
-            <div className="field-grid" style={{ marginTop: 6 }}>
-              <div className="field">
-                <label>Ø Lamage (mm)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="4"
-                  max="14"
-                  className="input"
-                  value={selectedMagnet.counterboreDiameter ?? 9.0}
-                  onChange={(e) =>
-                    store.updateMagnet(selectedMagnet.id, {
-                      counterboreDiameter: Number(e.target.value),
-                    })
-                  }
-                />
-              </div>
-              <div className="field">
-                <label>Prof. Lamage (mm)</label>
-                <input
-                  type="number"
-                  step="0.05"
-                  min="0.2"
-                  max="3"
-                  className="input"
-                  value={selectedMagnet.counterboreDepth ?? 1.4}
-                  onChange={(e) =>
-                    store.updateMagnet(selectedMagnet.id, {
-                      counterboreDepth: Number(e.target.value),
-                    })
-                  }
-                />
-              </div>
-              <div className="field">
-                <label>Appui aimant (mm)</label>
-                <input
-                  type="number"
-                  step="0.05"
-                  min="0.2"
-                  max="3"
-                  className="input"
-                  value={selectedMagnet.magnetSeatDepth ?? selectedMagnet.depth}
-                  onChange={(e) =>
-                    store.updateMagnet(selectedMagnet.id, {
-                      magnetSeatDepth: Number(e.target.value),
-                    })
-                  }
-                />
-              </div>
-              <div className="field">
-                <label>Rebord centrage (mm)</label>
-                <input
-                  type="number"
-                  step="0.05"
-                  min="0"
-                  max="1.2"
-                  className="input"
-                  value={selectedMagnet.magnetRecessDepth ?? 0.3}
-                  onChange={(e) =>
-                    store.updateMagnet(selectedMagnet.id, {
-                      magnetRecessDepth: Number(e.target.value),
-                    })
-                  }
-                />
-              </div>
-              <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label>Paroi coupelle (mm)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.4"
-                  max="3.0"
-                  className="input"
-                  value={selectedMagnet.magnetCupWall ?? 1.4}
-                  onChange={(e) =>
-                    store.updateMagnet(selectedMagnet.id, {
-                      magnetCupWall: Number(e.target.value),
-                    })
-                  }
-                />
-              </div>
+          {selectedMagnet.throughHoles ? (
+            <div className="field" style={{ marginTop: 6 }}>
+              <label>Ø Trou collerette (mm)</label>
+              <input
+                type="number"
+                step="0.1"
+                min="4"
+                max="14"
+                className="input"
+                value={selectedMagnet.counterboreDiameter ?? 9.0}
+                onChange={(e) =>
+                  store.updateMagnet(selectedMagnet.id, {
+                    counterboreDiameter: Number(e.target.value),
+                  })
+                }
+              />
             </div>
+          ) : (
+            <>
+              <label className="checkbox-row" style={{ marginTop: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={!!selectedMagnet.counterboreEnabled}
+                  onChange={(e) =>
+                    store.updateMagnet(selectedMagnet.id, {
+                      counterboreEnabled: e.target.checked,
+                      counterboreDiameter: selectedMagnet.counterboreDiameter ?? 9.0,
+                      counterboreDepth: selectedMagnet.counterboreDepth ?? 1.4,
+                      magnetSeatDepth: selectedMagnet.magnetSeatDepth ?? selectedMagnet.depth,
+                      magnetRecessDepth: selectedMagnet.magnetRecessDepth ?? 0.3,
+                      magnetCupWall: selectedMagnet.magnetCupWall ?? 1.4,
+                    })
+                  }
+                />
+                <span>Lamage + coupelle aimant</span>
+              </label>
+
+              {selectedMagnet.counterboreEnabled && (
+                <div className="field-grid" style={{ marginTop: 6 }}>
+                  <div className="field">
+                    <label>Ø Lamage (mm)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="4"
+                      max="14"
+                      className="input"
+                      value={selectedMagnet.counterboreDiameter ?? 9.0}
+                      onChange={(e) =>
+                        store.updateMagnet(selectedMagnet.id, {
+                          counterboreDiameter: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Prof. Lamage (mm)</label>
+                    <input
+                      type="number"
+                      step="0.05"
+                      min="0.2"
+                      max="3"
+                      className="input"
+                      value={selectedMagnet.counterboreDepth ?? 1.4}
+                      onChange={(e) =>
+                        store.updateMagnet(selectedMagnet.id, {
+                          counterboreDepth: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Appui aimant (mm)</label>
+                    <input
+                      type="number"
+                      step="0.05"
+                      min="0.2"
+                      max="3"
+                      className="input"
+                      value={selectedMagnet.magnetSeatDepth ?? selectedMagnet.depth}
+                      onChange={(e) =>
+                        store.updateMagnet(selectedMagnet.id, {
+                          magnetSeatDepth: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Rebord centrage (mm)</label>
+                    <input
+                      type="number"
+                      step="0.05"
+                      min="0"
+                      max="1.2"
+                      className="input"
+                      value={selectedMagnet.magnetRecessDepth ?? 0.3}
+                      onChange={(e) =>
+                        store.updateMagnet(selectedMagnet.id, {
+                          magnetRecessDepth: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="field" style={{ gridColumn: '1 / -1' }}>
+                    <label>Paroi coupelle (mm)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.4"
+                      max="3.0"
+                      className="input"
+                      value={selectedMagnet.magnetCupWall ?? 1.4}
+                      onChange={(e) =>
+                        store.updateMagnet(selectedMagnet.id, {
+                          magnetCupWall: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {(() => {
@@ -1334,7 +1369,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               return (
                 <div className="alert alert-success" style={{ marginTop: 8, marginBottom: 0 }}>
                   <CheckCircle2 size={15} />
-                  <span>Paroi restante OK ({diag.remainingWall} mm), aucune collision.</span>
+                  <span>
+                    {selectedMagnet.throughHoles
+                      ? `Trou traversant Ø ${(selectedMagnet.counterboreDiameter ?? 9.0).toFixed(1)} mm OK, aucune collision.`
+                      : `Paroi restante OK (${diag.remainingWall} mm), aucune collision.`}
+                  </span>
                 </div>
               );
             }
@@ -1435,8 +1474,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           <div className="alert alert-success">
             <CheckCircle2 size={16} />
             <div>
-              Géométrie saine : {project.modules.length} module(s), {project.magnets.length}{' '}
-              aimant(s) Ø {project.magnetDefaults.diameter}×{project.magnetDefaults.depth} mm.
+              Géométrie saine : {project.modules.length} module(s),{' '}
+              {project.magnetDefaults.throughHoles
+                ? `${project.magnets.length} trou(s) collerette Ø ${project.magnetDefaults.counterboreDiameter ?? 9.0} mm (sans aimants)`
+                : `${project.magnets.length} aimant(s) Ø ${project.magnetDefaults.diameter}×${project.magnetDefaults.depth} mm`}
+              .
             </div>
           </div>
         )}

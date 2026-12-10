@@ -499,279 +499,303 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   }
 
   if (activeTab === 'magnets') {
+    const isThrough = !!magnetDefaults.throughHoles;
+    const cbDia = magnetDefaults.counterboreDiameter ?? 9.0;
+    const perimCount = getPerimeterCounterbores(project).length;
+
     return (
       <aside className="sidebar-left">
         <div className="panel-section">
           <h3 className="panel-title">
-            Format des Aimants (Dos)
-            <span className="badge">Ø {magnetDefaults.diameter}×{magnetDefaults.depth} mm</span>
+            {isThrough ? 'Trous Collerettes (Sans Aimants)' : 'Format des Aimants (Dos)'}
+            <span className="badge">
+              {isThrough
+                ? `Trous Ø ${cbDia} mm`
+                : `Ø ${magnetDefaults.diameter}×${magnetDefaults.depth} mm`}
+            </span>
           </h3>
 
-          <div className="field">
-            <label>Forme de la poche</label>
-            <select
-              className="select"
-              value={magnetDefaults.shape}
+          <label className="checkbox-row" style={{ marginBottom: 10 }}>
+            <input
+              type="checkbox"
+              checked={isThrough}
               onChange={(e) =>
                 store.updateMagnetDefaults(
-                  { shape: e.target.value as 'circle' | 'rect' },
+                  {
+                    throughHoles: e.target.checked,
+                    counterboreDiameter: magnetDefaults.counterboreDiameter ?? 9.0,
+                  },
                   true
                 )
               }
-            >
-              <option value="circle">Cylindrique (aimant rond)</option>
-              <option value="rect">Rectangulaire (barreau)</option>
-            </select>
-          </div>
+            />
+            <span>Trouer complètement la plaque (sans aimants)</span>
+          </label>
 
-          {magnetDefaults.shape === 'circle' ? (
-            <div className="field-grid">
+          {isThrough ? (
+            <>
               <div className="field">
-                <label>Diamètre (mm)</label>
+                <label>Ø Trous collerettes (mm)</label>
                 <NumberInput
                   step={0.1}
-                  min={2}
-                  max={15}
-                  value={magnetDefaults.diameter}
-                  onChange={(v) => store.updateMagnetDefaults({ diameter: v }, true)}
+                  min={4}
+                  max={14}
+                  value={cbDia}
+                  onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
                 />
               </div>
-              <div className="field">
-                <label>Épaisseur (mm)</label>
-                <NumberInput
-                  step={0.1}
-                  min={0.2}
-                  max={5}
-                  value={magnetDefaults.depth}
-                  onChange={(v) => store.updateMagnetDefaults({ depth: v }, true)}
-                />
+
+              {plate.gridEnabled && (
+                <label className="checkbox-row" style={{ marginTop: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={magnetDefaults.perimeterCounterbores !== false}
+                    onChange={(e) =>
+                      store.updateMagnetDefaults(
+                        { perimeterCounterbores: e.target.checked },
+                        false
+                      )
+                    }
+                  />
+                  <span>Bords & coins (demi/quarts de collerettes)</span>
+                </label>
+              )}
+
+              <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
+                <div>
+                  Trous traversants : <strong>Ø {cbDia.toFixed(1)} mm</strong> (
+                  <strong>{project.magnets.length}</strong> internes
+                  {perimCount > 0 ? ` + ${perimCount} bords/coins` : ''}).
+                  <br />
+                  Aucun aimant nécessaire : la plaque s’emboîte directement sur les collerettes de vis
+                  (idéal à l’horizontale, même sur plaque fine).
+                </div>
               </div>
-            </div>
+            </>
           ) : (
-            <div className="field-grid">
-              <div className="field">
-                <label>Largeur (mm)</label>
-                <NumberInput
-                  step={0.1}
-                  min={2}
-                  max={25}
-                  value={magnetDefaults.width}
-                  onChange={(v) => store.updateMagnetDefaults({ width: v }, true)}
-                />
+            <>
+              <div className="field-grid">
+                <div className="field">
+                  <label>Diamètre (mm)</label>
+                  <NumberInput
+                    step={0.1}
+                    min={2}
+                    max={15}
+                    value={magnetDefaults.diameter}
+                    onChange={(v) => store.updateMagnetDefaults({ shape: 'circle', diameter: v }, true)}
+                  />
+                </div>
+                <div className="field">
+                  <label>Épaisseur (mm)</label>
+                  <NumberInput
+                    step={0.1}
+                    min={0.2}
+                    max={5}
+                    value={magnetDefaults.depth}
+                    onChange={(v) => store.updateMagnetDefaults({ shape: 'circle', depth: v }, true)}
+                  />
+                </div>
               </div>
-              <div className="field">
-                <label>Hauteur (mm)</label>
-                <NumberInput
-                  step={0.1}
-                  min={2}
-                  max={25}
-                  value={magnetDefaults.height}
-                  onChange={(v) => store.updateMagnetDefaults({ height: v }, true)}
-                />
-              </div>
-              <div className="field">
-                <label>Épaisseur (mm)</label>
-                <NumberInput
-                  step={0.1}
-                  min={0.2}
-                  max={5}
-                  value={magnetDefaults.depth}
-                  onChange={(v) => store.updateMagnetDefaults({ depth: v }, true)}
-                />
-              </div>
-            </div>
-          )}
 
-          <div className="field-grid" style={{ marginTop: 6 }}>
-            <div className="field">
-              <label>Jeu XY (+mm)</label>
-              <NumberInput
-                step={0.05}
-                min={0}
-                max={1.2}
-                value={magnetDefaults.xyClearance}
-                onChange={(v) => store.updateMagnetDefaults({ xyClearance: v }, true)}
-              />
-            </div>
-            {!magnetDefaults.counterboreEnabled && (
-              <div className="field">
-                <label>Jeu Prof. (+mm)</label>
-                <NumberInput
-                  step={0.05}
-                  min={0}
-                  max={0.8}
-                  value={magnetDefaults.depthClearance}
-                  onChange={(v) => store.updateMagnetDefaults({ depthClearance: v }, true)}
-                />
-              </div>
-            )}
-          </div>
-
-          <div
-            style={{
-              marginTop: 10,
-              paddingTop: 10,
-              borderTop: '1px solid var(--border)',
-            }}
-          >
-            <label className="checkbox-row" style={{ marginBottom: 8 }}>
-              <input
-                type="checkbox"
-                checked={!!magnetDefaults.counterboreEnabled}
-                onChange={(e) =>
-                  store.updateMagnetDefaults(
-                    {
-                      counterboreEnabled: e.target.checked,
-                      counterboreDiameter: magnetDefaults.counterboreDiameter ?? 9.0,
-                      counterboreDepth: magnetDefaults.counterboreDepth ?? 1.4,
-                      magnetSeatDepth: magnetDefaults.magnetSeatDepth ?? 1.0,
-                      magnetRecessDepth: magnetDefaults.magnetRecessDepth ?? 0.3,
-                      magnetCupWall: magnetDefaults.magnetCupWall ?? 1.4,
-                    },
-                    true
-                  )
-                }
-              />
-              <span>Lamage collerette + coupelle aimant</span>
-            </label>
-
-            {magnetDefaults.counterboreEnabled && (
-              <>
-                {plate.gridEnabled && (
-                  <label className="checkbox-row" style={{ marginBottom: 8, marginLeft: 4 }}>
-                    <input
-                      type="checkbox"
-                      checked={magnetDefaults.perimeterCounterbores !== false}
-                      onChange={(e) =>
-                        store.updateMagnetDefaults(
-                          { perimeterCounterbores: e.target.checked },
-                          false
-                        )
-                      }
-                    />
-                    <span>
-                      Bords & coins (demi/quarts de collerettes, sans aimant)
-                    </span>
-                  </label>
-                )}
-                <div className="field-grid">
+              <div className="field-grid" style={{ marginTop: 6 }}>
+                <div className="field">
+                  <label>Jeu XY (+mm)</label>
+                  <NumberInput
+                    step={0.05}
+                    min={0}
+                    max={1.2}
+                    value={magnetDefaults.xyClearance}
+                    onChange={(v) => store.updateMagnetDefaults({ xyClearance: v }, true)}
+                  />
+                </div>
+                {!magnetDefaults.counterboreEnabled && (
                   <div className="field">
-                    <label>Ø Lamage (mm)</label>
-                    <NumberInput
-                      step={0.1}
-                      min={4}
-                      max={14}
-                      value={magnetDefaults.counterboreDiameter ?? 9.0}
-                      onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label>Prof. Lamage (mm)</label>
-                    <NumberInput
-                      step={0.05}
-                      min={0.2}
-                      max={3}
-                      value={magnetDefaults.counterboreDepth ?? 1.4}
-                      onChange={(v) => store.updateMagnetDefaults({ counterboreDepth: v }, true)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label>Appui aimant (mm)</label>
-                    <NumberInput
-                      step={0.05}
-                      min={0.2}
-                      max={3}
-                      value={magnetDefaults.magnetSeatDepth ?? magnetDefaults.depth}
-                      onChange={(v) => store.updateMagnetDefaults({ magnetSeatDepth: v }, true)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label>Rebord centrage (mm)</label>
+                    <label>Jeu Prof. (+mm)</label>
                     <NumberInput
                       step={0.05}
                       min={0}
-                      max={1.2}
-                      value={magnetDefaults.magnetRecessDepth ?? 0.3}
-                      onChange={(v) => store.updateMagnetDefaults({ magnetRecessDepth: v }, true)}
+                      max={0.8}
+                      value={magnetDefaults.depthClearance}
+                      onChange={(v) => store.updateMagnetDefaults({ depthClearance: v }, true)}
                     />
                   </div>
-                  <div className="field" style={{ gridColumn: '1 / -1' }}>
-                    <label>Paroi coupelle vers l’extérieur (mm)</label>
-                    <NumberInput
-                      step={0.1}
-                      min={0.4}
-                      max={3.0}
-                      value={magnetDefaults.magnetCupWall ?? 1.4}
-                      onChange={(v) => store.updateMagnetDefaults({ magnetCupWall: v }, true)}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+                )}
+              </div>
 
-          <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
-            {(() => {
-              const depths = getMagnetSteppedDepths(magnetDefaults);
-              const innerLabel =
-                magnetDefaults.shape === 'circle'
-                  ? `Ø ${(magnetDefaults.diameter + magnetDefaults.xyClearance).toFixed(2)} mm`
-                  : `${(magnetDefaults.width + magnetDefaults.xyClearance).toFixed(2)} × ${(magnetDefaults.height + magnetDefaults.xyClearance).toFixed(2)} mm`;
-              if (depths.counterboreEnabled) {
-                const cbDia = magnetDefaults.counterboreDiameter ?? 9.0;
-                const cupOuter = getMagnetCupOuterDiameter(magnetDefaults);
-                const flushOffset = Number((magnetDefaults.depth - depths.seatDepth).toFixed(2));
-                const wallLamage = Number((plate.thickness - depths.counterboreDepth).toFixed(2));
-                const wallCenter = Number((plate.thickness - depths.seatDepth).toFixed(2));
-                const perimCount = getPerimeterCounterbores(project).length;
-                return (
-                  <div>
-                    Lamage :{' '}
-                    <strong>
-                      Ø {cbDia.toFixed(1)} × {depths.counterboreDepth.toFixed(2)} mm
-                    </strong>
-                    {perimCount > 0 && (
-                      <>
-                        {' '}
-                        (+ <strong>{perimCount}</strong> bords/coins)
-                      </>
+              <div
+                style={{
+                  marginTop: 10,
+                  paddingTop: 10,
+                  borderTop: '1px solid var(--border)',
+                }}
+              >
+                <label className="checkbox-row" style={{ marginBottom: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={!!magnetDefaults.counterboreEnabled}
+                    onChange={(e) =>
+                      store.updateMagnetDefaults(
+                        {
+                          counterboreEnabled: e.target.checked,
+                          counterboreDiameter: magnetDefaults.counterboreDiameter ?? 9.0,
+                          counterboreDepth: magnetDefaults.counterboreDepth ?? 1.4,
+                          magnetSeatDepth: magnetDefaults.magnetSeatDepth ?? 1.0,
+                          magnetRecessDepth: magnetDefaults.magnetRecessDepth ?? 0.3,
+                          magnetCupWall: magnetDefaults.magnetCupWall ?? 1.4,
+                        },
+                        true
+                      )
+                    }
+                  />
+                  <span>Lamage collerette + coupelle aimant</span>
+                </label>
+
+                {magnetDefaults.counterboreEnabled && (
+                  <>
+                    {plate.gridEnabled && (
+                      <label className="checkbox-row" style={{ marginBottom: 8, marginLeft: 4 }}>
+                        <input
+                          type="checkbox"
+                          checked={magnetDefaults.perimeterCounterbores !== false}
+                          onChange={(e) =>
+                            store.updateMagnetDefaults(
+                              { perimeterCounterbores: e.target.checked },
+                              false
+                            )
+                          }
+                        />
+                        <span>Bords & coins (demi/quarts de collerettes, sans aimant)</span>
+                      </label>
                     )}
-                    <br />
-                    Coupelle :{' '}
-                    <strong>
-                      {innerLabel}
-                      {cupOuter ? ` (ext. Ø ${cupOuter.toFixed(1)})` : ''}
-                    </strong>{' '}
-                    — appui à <strong>{depths.seatDepth.toFixed(2)} mm</strong>, rebord{' '}
-                    <strong>{depths.lipHeight.toFixed(2)} mm</strong>.
-                    <br />
-                    Aimant :{' '}
-                    <strong>
-                      {Math.abs(flushOffset) < 0.01
-                        ? 'affleure au dos (0.00 mm)'
-                        : flushOffset > 0
-                          ? `dépasse de +${flushOffset.toFixed(2)} mm`
-                          : `en retrait de ${Math.abs(flushOffset).toFixed(2)} mm`}
-                    </strong>
-                    .
-                    <br />
-                    Paroi restante : <strong>{wallLamage.toFixed(2)} mm</strong> (lamage) /{' '}
-                    <strong>{wallCenter.toFixed(2)} mm</strong> (centre).
-                  </div>
-                );
-              }
-              return (
-                <div>
-                  Poche usinée : <strong>{innerLabel}</strong> × prof.{' '}
-                  <strong>{depths.totalDepth.toFixed(2)} mm</strong>.
-                  <br />
-                  Paroi restante :{' '}
-                  <strong>{(plate.thickness - depths.totalDepth).toFixed(2)} mm</strong> (sur plaque{' '}
-                  {plate.thickness} mm).
-                </div>
-              );
-            })()}
-          </div>
+                    <div className="field-grid">
+                      <div className="field">
+                        <label>Ø Lamage (mm)</label>
+                        <NumberInput
+                          step={0.1}
+                          min={4}
+                          max={14}
+                          value={cbDia}
+                          onChange={(v) =>
+                            store.updateMagnetDefaults({ counterboreDiameter: v }, true)
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label>Prof. Lamage (mm)</label>
+                        <NumberInput
+                          step={0.05}
+                          min={0.2}
+                          max={3}
+                          value={magnetDefaults.counterboreDepth ?? 1.4}
+                          onChange={(v) =>
+                            store.updateMagnetDefaults({ counterboreDepth: v }, true)
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label>Appui aimant (mm)</label>
+                        <NumberInput
+                          step={0.05}
+                          min={0.2}
+                          max={3}
+                          value={magnetDefaults.magnetSeatDepth ?? magnetDefaults.depth}
+                          onChange={(v) =>
+                            store.updateMagnetDefaults({ magnetSeatDepth: v }, true)
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label>Rebord centrage (mm)</label>
+                        <NumberInput
+                          step={0.05}
+                          min={0}
+                          max={1.2}
+                          value={magnetDefaults.magnetRecessDepth ?? 0.3}
+                          onChange={(v) =>
+                            store.updateMagnetDefaults({ magnetRecessDepth: v }, true)
+                          }
+                        />
+                      </div>
+                      <div className="field" style={{ gridColumn: '1 / -1' }}>
+                        <label>Paroi coupelle vers l’extérieur (mm)</label>
+                        <NumberInput
+                          step={0.1}
+                          min={0.4}
+                          max={3.0}
+                          value={magnetDefaults.magnetCupWall ?? 1.4}
+                          onChange={(v) =>
+                            store.updateMagnetDefaults({ magnetCupWall: v }, true)
+                          }
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
+                {(() => {
+                  const depths = getMagnetSteppedDepths(magnetDefaults);
+                  const innerLabel = `Ø ${(magnetDefaults.diameter + magnetDefaults.xyClearance).toFixed(2)} mm`;
+                  if (depths.counterboreEnabled) {
+                    const cupOuter = getMagnetCupOuterDiameter(magnetDefaults);
+                    const flushOffset = Number(
+                      (magnetDefaults.depth - depths.seatDepth).toFixed(2)
+                    );
+                    const wallLamage = Number(
+                      (plate.thickness - depths.counterboreDepth).toFixed(2)
+                    );
+                    const wallCenter = Number((plate.thickness - depths.seatDepth).toFixed(2));
+                    return (
+                      <div>
+                        Lamage :{' '}
+                        <strong>
+                          Ø {cbDia.toFixed(1)} × {depths.counterboreDepth.toFixed(2)} mm
+                        </strong>
+                        {perimCount > 0 && (
+                          <>
+                            {' '}
+                            (+ <strong>{perimCount}</strong> bords/coins)
+                          </>
+                        )}
+                        <br />
+                        Coupelle :{' '}
+                        <strong>
+                          {innerLabel}
+                          {cupOuter ? ` (ext. Ø ${cupOuter.toFixed(1)})` : ''}
+                        </strong>{' '}
+                        — appui à <strong>{depths.seatDepth.toFixed(2)} mm</strong>, rebord{' '}
+                        <strong>{depths.lipHeight.toFixed(2)} mm</strong>.
+                        <br />
+                        Aimant :{' '}
+                        <strong>
+                          {Math.abs(flushOffset) < 0.01
+                            ? 'affleure au dos (0.00 mm)'
+                            : flushOffset > 0
+                              ? `dépasse de +${flushOffset.toFixed(2)} mm`
+                              : `en retrait de ${Math.abs(flushOffset).toFixed(2)} mm`}
+                        </strong>
+                        .
+                        <br />
+                        Paroi restante : <strong>{wallLamage.toFixed(2)} mm</strong> (lamage) /{' '}
+                        <strong>{wallCenter.toFixed(2)} mm</strong> (centre).
+                      </div>
+                    );
+                  }
+                  return (
+                    <div>
+                      Poche usinée : <strong>{innerLabel}</strong> × prof.{' '}
+                      <strong>{depths.totalDepth.toFixed(2)} mm</strong>.
+                      <br />
+                      Paroi restante :{' '}
+                      <strong>{(plate.thickness - depths.totalDepth).toFixed(2)} mm</strong> (sur
+                      plaque {plate.thickness} mm).
+                    </div>
+                  );
+                })()}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="panel-section">

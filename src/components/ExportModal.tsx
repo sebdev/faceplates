@@ -59,8 +59,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <h3 style={{ margin: 0, fontSize: 16 }}>Exporter la Faceplate (3D & 2D)</h3>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
               {project.name} — {plate.width} × {plate.height} × {plate.thickness} mm •{' '}
-              {project.magnets.length} aimant(s) Ø {project.magnetDefaults.diameter}×
-              {project.magnetDefaults.depth} mm
+              {project.magnetDefaults.throughHoles
+                ? `${project.magnets.length} trou(s) collerette Ø ${project.magnetDefaults.counterboreDiameter ?? 9.0} mm (sans aimants)`
+                : `${project.magnets.length} aimant(s) Ø ${project.magnetDefaults.diameter}×${project.magnetDefaults.depth} mm`}
             </div>
           </div>
           <button className="btn btn-icon" onClick={onClose}>

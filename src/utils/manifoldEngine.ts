@@ -201,7 +201,7 @@ export async function buildPlate3D(
       plateSolid = track(outerCS.extrude(T));
     }
 
-    // 3. Découpes des modules (traversantes) — union 'Positive' pour souder proprement cercle + encoche keyway
+    // 3. Découpes des modules (traversantes) + éventuels trous traversants de collerettes (mode sans aimants)
     const cutoutCrossSections: CrossSection[] = [];
     for (const mod of modules) {
       const polys = toCenteredPolygons(
@@ -212,6 +212,23 @@ export async function buildPlate3D(
       );
       if (polys.length > 0) {
         cutoutCrossSections.push(track(new CS(polys, 'Positive')));
+      }
+    }
+
+    const perimeterCounterbores = getPerimeterCounterbores(project);
+    for (const mag of magnets) {
+      if (!mag.throughHoles) continue;
+      const holeRaw = getMagnetCounterborePolygon(mag) ?? getMagnetPocketPolygon(mag);
+      const holePoly = toCenteredPolygons([holeRaw], W, H, true);
+      if (holePoly.length > 0) {
+        cutoutCrossSections.push(track(new CS(holePoly, 'Positive')));
+      }
+    }
+    for (const pcb of perimeterCounterbores) {
+      if (!pcb.throughHole) continue;
+      const pcbPoly = toCenteredPolygons([getPerimeterCounterborePolygon(pcb)], W, H, true);
+      if (pcbPoly.length > 0) {
+        cutoutCrossSections.push(track(new CS(pcbPoly, 'Positive')));
       }
     }
 
@@ -245,12 +262,12 @@ export async function buildPlate3D(
       topClipCS = track(plateNetCS2D.intersect(topInsetCS));
     }
 
-    // 4. Poches d'aimants au dos (face z = 0) — mode simple ou lamage + coupelle porte-aimant,
-    //    plus dégagements périphériques (demi-collerettes sur les bords et quarts aux 4 coins, sans coupelle aimant)
-    const perimeterCounterbores = getPerimeterCounterbores(project);
-    if (magnets.length > 0 || perimeterCounterbores.length > 0) {
+    // 4. Poches d'aimants borgnes au dos (face z = 0) — ignorées si trou traversant déjà percé en étape 3
+    const blindMagnets = magnets.filter((m) => !m.throughHoles);
+    const blindPerimeters = perimeterCounterbores.filter((pcb) => !pcb.throughHole);
+    if (blindMagnets.length > 0 || blindPerimeters.length > 0) {
       const magnetSolids: Manifold[] = [];
-      for (const mag of magnets) {
+      for (const mag of blindMagnets) {
         const depths = getMagnetSteppedDepths(mag);
 
         if (depths.counterboreEnabled) {
@@ -309,7 +326,7 @@ export async function buildPlate3D(
       }
 
       // 4d. Dégagements périphériques pleins (demi-collerettes sur les bords, quarts aux 4 coins — sans coupelle aimant)
-      for (const pcb of perimeterCounterbores) {
+      for (const pcb of blindPerimeters) {
         const pcbPoly = toCenteredPolygons([getPerimeterCounterborePolygon(pcb)], W, H, true);
         if (pcbPoly.length === 0) continue;
         const pcbCS = track(new CS(pcbPoly, 'Positive'));

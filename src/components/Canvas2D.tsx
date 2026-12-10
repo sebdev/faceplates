@@ -1321,6 +1321,35 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             />
           )}
 
+        {/* Trous traversants de collerettes (visibles en permanence sur la face avant en mode sans aimants) */}
+        <g clipPath="url(#plate-outline-clip)" pointerEvents="none">
+          {getPerimeterCounterbores(project)
+            .filter((pcb) => pcb.throughHole)
+            .map((pcb, idx) => (
+              <path
+                key={`pcb-thru-${idx}`}
+                d={polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])}
+                fill="#090d14"
+                stroke="#475569"
+                strokeWidth={0.35}
+              />
+            ))}
+          {project.magnets
+            .filter((m) => m.throughHoles)
+            .map((mag) => {
+              const holePoly = getMagnetCounterborePolygon(mag) ?? getMagnetPocketPolygon(mag);
+              return (
+                <path
+                  key={`mag-thru-${mag.id}`}
+                  d={polygonsToSvgPath([holePoly])}
+                  fill="#090d14"
+                  stroke="#475569"
+                  strokeWidth={0.35}
+                />
+              );
+            })}
+        </g>
+
         {/* Dégagements périphériques de collerettes (demis sur les bords, quarts aux 4 coins — sans aimant) */}
         {shouldShowMagnets && (
           <g clipPath="url(#plate-outline-clip)" pointerEvents="none">
@@ -1328,21 +1357,22 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
               <path
                 key={`pcb-${idx}`}
                 d={polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])}
-                fill="rgba(99, 102, 241, 0.14)"
-                stroke="#818cf8"
-                strokeOpacity={0.75}
+                fill={pcb.throughHole ? 'rgba(56, 189, 248, 0.14)' : 'rgba(99, 102, 241, 0.14)'}
+                stroke={pcb.throughHole ? '#38bdf8' : '#818cf8'}
+                strokeOpacity={0.8}
                 strokeWidth={0.35}
-                strokeDasharray="1.5 0.9"
+                strokeDasharray={pcb.throughHole ? undefined : '1.5 0.9'}
               />
             ))}
           </g>
         )}
 
-        {/* Poches d'aimants au dos (vue rayons X) */}
+        {/* Poches d'aimants au dos (vue rayons X) ou trous traversants sélectionnables */}
         {shouldShowMagnets &&
           project.magnets.map((mag) => {
             const isSelected = selection?.kind === 'magnet' && selection.id === mag.id;
             const diag = diagMap.get(mag.id);
+            const isThrough = !!mag.throughHoles;
             const poly = getMagnetPocketPolygon(mag);
             const d = polygonsToSvgPath([poly]);
             const cbPoly = getMagnetCounterborePolygon(mag);
@@ -1366,7 +1396,9 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
                 ? 'rgba(239, 68, 68, 0.12)'
                 : diag?.severity === 'warning'
                   ? 'rgba(245, 158, 11, 0.12)'
-                  : 'rgba(99, 102, 241, 0.14)';
+                  : isThrough
+                    ? 'rgba(56, 189, 248, 0.16)'
+                    : 'rgba(99, 102, 241, 0.14)';
 
             return (
               <g
@@ -1391,9 +1423,9 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
                     d={cbD}
                     fill={cbFillColor}
                     stroke={isSelected ? '#ffffff' : strokeColor}
-                    strokeOpacity={isSelected ? 0.9 : 0.7}
-                    strokeWidth={isSelected ? 0.5 : 0.35}
-                    strokeDasharray="1.5 0.9"
+                    strokeOpacity={isSelected ? 0.95 : 0.8}
+                    strokeWidth={isSelected ? 0.6 : 0.4}
+                    strokeDasharray={isThrough ? undefined : '1.5 0.9'}
                   />
                 )}
                 {cupD && (
@@ -1405,13 +1437,15 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
                     strokeWidth={0.3}
                   />
                 )}
-                <path
-                  d={d}
-                  fill={fillColor}
-                  stroke={isSelected ? '#ffffff' : strokeColor}
-                  strokeWidth={isSelected ? 0.65 : 0.4}
-                  strokeDasharray="1.1 0.8"
-                />
+                {!isThrough && (
+                  <path
+                    d={d}
+                    fill={fillColor}
+                    stroke={isSelected ? '#ffffff' : strokeColor}
+                    strokeWidth={isSelected ? 0.65 : 0.4}
+                    strokeDasharray="1.1 0.8"
+                  />
+                )}
                 <circle cx={mag.x} cy={mag.y} r={0.35} fill={strokeColor} pointerEvents="none" />
               </g>
             );

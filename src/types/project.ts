@@ -185,6 +185,7 @@ export interface MagnetPocket {
   magnetSeatDepth?: number;     // mm — profondeur de la face d'appui de l'aimant depuis le dos (ex: 1.0)
   magnetRecessDepth?: number;   // mm — hauteur du rebord de centrage de la coupelle (ex: 0.3 ; 0 = plot plat)
   magnetCupWall?: number;       // mm — épaisseur de paroi vers l'extérieur de la coupelle (ex: 1.4)
+  throughHoles?: boolean;       // si true : trou traversant plein au Ø du lamage (sans aimant)
 }
 
 export interface MagnetDefaults {
@@ -203,6 +204,7 @@ export interface MagnetDefaults {
   magnetRecessDepth?: number;
   magnetCupWall?: number;
   perimeterCounterbores?: boolean; // demi-collerettes sur les bords + quarts aux 4 coins (sans coupelle aimant)
+  throughHoles?: boolean;          // perce complètement la plaque aux collerettes (pose horizontale sans aimants)
 }
 
 export interface FaceplateProject {

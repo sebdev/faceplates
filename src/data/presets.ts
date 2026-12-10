@@ -123,6 +123,7 @@ export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   magnetRecessDepth: 0.3,
   magnetCupWall: 1.4,
   perimeterCounterbores: true,
+  throughHoles: false,
 };
 
 /** Profondeur / hauteur de marquage par défaut selon le mode (mm) */

@@ -420,10 +420,10 @@ export function getMagnetPocketPolygon(magnet: MagnetPocket): Pt2[] {
 }
 
 /**
- * Polygone 2D du lamage extérieur (collerette de vis Switchology) si activé.
+ * Polygone 2D du lamage extérieur (collerette de vis Switchology) si activé (ou en mode trous traversants).
  */
 export function getMagnetCounterborePolygon(magnet: MagnetPocket): Pt2[] | null {
-  if (!magnet.counterboreEnabled) return null;
+  if (!magnet.counterboreEnabled && !magnet.throughHoles) return null;
   const dia = magnet.counterboreDiameter ?? 9.0;
   if (dia <= 0.5) return null;
   return circlePolygon(magnet.x, magnet.y, dia / 2, 40);
@@ -434,7 +434,7 @@ export const MAGNET_CUP_WALL = 1.4;
 
 /**
  * Diamètre extérieur (mm) de la coupelle centrale porte-aimant en mode lamage.
- * Retourne null si le lamage est désactivé ou trop étroit pour loger une coupelle.
+ * Retourne null si le lamage est désactivé, en mode trous traversants, ou trop étroit pour loger une coupelle.
  */
 export function getMagnetCupOuterDiameter(magnet: {
   shape: 'circle' | 'rect';
@@ -445,8 +445,9 @@ export function getMagnetCupOuterDiameter(magnet: {
   counterboreEnabled?: boolean;
   counterboreDiameter?: number;
   magnetCupWall?: number;
+  throughHoles?: boolean;
 }): number | null {
-  if (!magnet.counterboreEnabled) return null;
+  if (!magnet.counterboreEnabled || magnet.throughHoles) return null;
   const cbDia = magnet.counterboreDiameter ?? 9.0;
   const wall = Math.max(0.4, magnet.magnetCupWall ?? MAGNET_CUP_WALL);
   const innerSpan =
@@ -473,6 +474,7 @@ export interface PerimeterCounterbore {
   diameter: number;
   depth: number;
   kind: 'corner' | 'edge';
+  throughHole: boolean;
 }
 
 /**
@@ -481,11 +483,12 @@ export interface PerimeterCounterbore {
  */
 export function getPerimeterCounterbores(project: FaceplateProject): PerimeterCounterbore[] {
   const { plate, magnetDefaults } = project;
-  if (!plate.gridEnabled || !magnetDefaults.counterboreEnabled) return [];
+  const isThrough = !!magnetDefaults.throughHoles;
+  if (!plate.gridEnabled || (!magnetDefaults.counterboreEnabled && !isThrough)) return [];
   if (magnetDefaults.perimeterCounterbores === false) return [];
 
   const diameter = magnetDefaults.counterboreDiameter ?? 9.0;
-  const depth = Math.max(0.1, magnetDefaults.counterboreDepth ?? 1.4);
+  const depth = isThrough ? plate.thickness + 2 : Math.max(0.1, magnetDefaults.counterboreDepth ?? 1.4);
   if (diameter <= 0.5) return [];
 
   const { originX, originY } = getGridOrigin(plate);
@@ -502,6 +505,7 @@ export function getPerimeterCounterbores(project: FaceplateProject): PerimeterCo
         diameter,
         depth,
         kind: isEdgeC && isEdgeR ? 'corner' : 'edge',
+        throughHole: isThrough,
       });
     }
   }
@@ -971,30 +975,34 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
     const messages: string[] = [];
     let severity: 'ok' | 'warning' | 'error' = 'ok';
 
-    const pocketDepth = getMagnetPocketDepth(mag);
-    const remainingWall = Number((plate.thickness - pocketDepth).toFixed(2));
+    const isThrough = !!mag.throughHoles;
+    const pocketDepth = isThrough ? plate.thickness : getMagnetPocketDepth(mag);
+    const remainingWall = isThrough ? 0 : Number((plate.thickness - pocketDepth).toFixed(2));
     const innerRadius =
       mag.shape === 'circle'
         ? (mag.diameter + mag.xyClearance) / 2
         : Math.hypot(mag.width + mag.xyClearance, mag.height + mag.xyClearance) / 2;
-    const magRadius = mag.counterboreEnabled
-      ? Math.max(innerRadius, (mag.counterboreDiameter ?? 9.0) / 2)
-      : innerRadius;
+    const magRadius =
+      mag.counterboreEnabled || isThrough
+        ? Math.max(innerRadius, (mag.counterboreDiameter ?? 9.0) / 2)
+        : innerRadius;
 
-    if (remainingWall <= 0.05) {
-      severity = 'error';
-      messages.push(`Traverse la plaque ! (paroi restante ${remainingWall} mm)`);
-    } else if (remainingWall < 0.6) {
-      severity = 'warning';
-      messages.push(`Paroi fine au-dessus de l'aimant (${remainingWall} mm < 0.6 mm)`);
-    } else if (
-      plate.markingMode !== 'emboss' &&
-      remainingWall - plate.markingDepth < 0.35
-    ) {
-      severity = 'warning';
-      messages.push(
-        `Risque de percement sous gravure (${(remainingWall - plate.markingDepth).toFixed(2)} mm)`
-      );
+    if (!isThrough) {
+      if (remainingWall <= 0.05) {
+        severity = 'error';
+        messages.push(`Traverse la plaque ! (paroi restante ${remainingWall} mm)`);
+      } else if (remainingWall < 0.6) {
+        severity = 'warning';
+        messages.push(`Paroi fine au-dessus de l'aimant (${remainingWall} mm < 0.6 mm)`);
+      } else if (
+        plate.markingMode !== 'emboss' &&
+        remainingWall - plate.markingDepth < 0.35
+      ) {
+        severity = 'warning';
+        messages.push(
+          `Risque de percement sous gravure (${(remainingWall - plate.markingDepth).toFixed(2)} mm)`
+        );
+      }
     }
 
     // Distance aux bords
@@ -1084,6 +1092,7 @@ export function generateAutoMagnets(project: FaceplateProject): MagnetPocket[] {
     magnetSeatDepth: magnetDefaults.magnetSeatDepth,
     magnetRecessDepth: magnetDefaults.magnetRecessDepth,
     magnetCupWall: magnetDefaults.magnetCupWall,
+    throughHoles: magnetDefaults.throughHoles,
   }));
 
   // Filtrer uniquement ceux qui ne rentrent pas en collision directe avec un trou existant

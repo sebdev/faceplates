@@ -1134,6 +1134,7 @@ export function useProjectStore() {
           magnetSeatDepth: d.magnetSeatDepth,
           magnetRecessDepth: d.magnetRecessDepth,
           magnetCupWall: d.magnetCupWall,
+          throughHoles: d.throughHoles,
         };
         return { ...p, magnets: [...p.magnets, mag] };
       });
@@ -1183,6 +1184,7 @@ export function useProjectStore() {
               magnetSeatDepth: magnetDefaults.magnetSeatDepth,
               magnetRecessDepth: magnetDefaults.magnetRecessDepth,
               magnetCupWall: magnetDefaults.magnetCupWall,
+              throughHoles: magnetDefaults.throughHoles,
             }))
           : p.magnets;
         return { ...p, magnetDefaults, magnets };

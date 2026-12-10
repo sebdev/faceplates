@@ -26,11 +26,25 @@ export async function buildSvg1To1(project: FaceplateProject): Promise<string> {
     roundedRectPolygon(0, 0, W, H, plate.cornerRadius, 14),
   ]);
 
-  const cutoutPaths = modules
-    .map((m) => polygonsToSvgPath(getModuleCutoutPolygons(m, plate.printTolerance)))
+  const perimeterCbs = getPerimeterCounterbores(project);
+  const throughCutoutPaths = [
+    ...magnets
+      .filter((m) => m.throughHoles)
+      .map((m) => polygonsToSvgPath([getMagnetCounterborePolygon(m) ?? getMagnetPocketPolygon(m)])),
+    ...perimeterCbs
+      .filter((pcb) => pcb.throughHole)
+      .map((pcb) => polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])),
+  ]
     .filter(Boolean)
-    .map((d) => `    <path d="${d}" fill="none" stroke="#ef4444" stroke-width="0.15" />`)
-    .join('\n');
+    .map((d) => `    <path d="${d}" fill="none" stroke="#ef4444" stroke-width="0.15" />`);
+
+  const cutoutPaths = [
+    ...modules
+      .map((m) => polygonsToSvgPath(getModuleCutoutPolygons(m, plate.printTolerance)))
+      .filter(Boolean)
+      .map((d) => `    <path d="${d}" fill="none" stroke="#ef4444" stroke-width="0.15" />`),
+    ...throughCutoutPaths,
+  ].join('\n');
 
   const graphicPaths = graphics
     .map((g) => {
@@ -42,28 +56,31 @@ export async function buildSvg1To1(project: FaceplateProject): Promise<string> {
     .filter(Boolean)
     .join('\n');
 
-  const perimeterCbs = getPerimeterCounterbores(project);
   const magnetPaths = [
-    ...magnets.flatMap((mag) => {
-      const out: string[] = [];
-      const cb = getMagnetCounterborePolygon(mag);
-      if (cb) {
-        out.push(
-          `    <path d="${polygonsToSvgPath([cb])}" fill="none" stroke="#6366f1" stroke-width="0.15" stroke-dasharray="1.4 0.8" />`
-        );
-      }
-      const d = polygonsToSvgPath([getMagnetPocketPolygon(mag)]);
-      if (d) {
-        out.push(
-          `    <path d="${d}" fill="none" stroke="#0ea5e9" stroke-width="0.15" stroke-dasharray="1 0.8" />`
-        );
-      }
-      return out;
-    }),
-    ...perimeterCbs.map(
-      (pcb) =>
-        `    <path d="${polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])}" fill="none" stroke="#6366f1" stroke-width="0.15" stroke-dasharray="1.4 0.8" />`
-    ),
+    ...magnets
+      .filter((m) => !m.throughHoles)
+      .flatMap((mag) => {
+        const out: string[] = [];
+        const cb = getMagnetCounterborePolygon(mag);
+        if (cb) {
+          out.push(
+            `    <path d="${polygonsToSvgPath([cb])}" fill="none" stroke="#6366f1" stroke-width="0.15" stroke-dasharray="1.4 0.8" />`
+          );
+        }
+        const d = polygonsToSvgPath([getMagnetPocketPolygon(mag)]);
+        if (d) {
+          out.push(
+            `    <path d="${d}" fill="none" stroke="#0ea5e9" stroke-width="0.15" stroke-dasharray="1 0.8" />`
+          );
+        }
+        return out;
+      }),
+    ...perimeterCbs
+      .filter((pcb) => !pcb.throughHole)
+      .map(
+        (pcb) =>
+          `    <path d="${polygonsToSvgPath([getPerimeterCounterborePolygon(pcb)])}" fill="none" stroke="#6366f1" stroke-width="0.15" stroke-dasharray="1.4 0.8" />`
+      ),
   ].join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -140,8 +157,14 @@ export async function buildDxf(project: FaceplateProject): Promise<string> {
     }
   }
 
-  // Poches aimants au dos (+ lamages collerette internes et périphériques)
+  // Poches aimants au dos (+ lamages collerette) ou découpes traversantes en mode sans aimants
   for (const mag of magnets) {
+    if (mag.throughHoles) {
+      entities.push(
+        dxfPolyline(getMagnetCounterborePolygon(mag) ?? getMagnetPocketPolygon(mag), 'CUTOUTS', H)
+      );
+      continue;
+    }
     const cb = getMagnetCounterborePolygon(mag);
     if (cb) {
       entities.push(dxfPolyline(cb, 'MAGNETS_BACK', H));
@@ -149,7 +172,9 @@ export async function buildDxf(project: FaceplateProject): Promise<string> {
     entities.push(dxfPolyline(getMagnetPocketPolygon(mag), 'MAGNETS_BACK', H));
   }
   for (const pcb of getPerimeterCounterbores(project)) {
-    entities.push(dxfPolyline(getPerimeterCounterborePolygon(pcb), 'MAGNETS_BACK', H));
+    entities.push(
+      dxfPolyline(getPerimeterCounterborePolygon(pcb), pcb.throughHole ? 'CUTOUTS' : 'MAGNETS_BACK', H)
+    );
   }
 
   const layers = [
