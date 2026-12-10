@@ -15,6 +15,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { getModuleDef } from '../data/modules';
+import { getModuleText, useI18n } from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
 import { ModuleHardwareBody, ModuleHardwareDefs } from './ModuleHardwareSvg';
 import {
@@ -140,6 +141,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   pickingModuleTarget = false,
   onPickReferenceModule,
 }) => {
+  const { locale, tr } = useI18n();
   const { project, selection, selectedGraphicIds, setSelection } = store;
   const { plate } = project;
 
@@ -403,11 +405,25 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
     } else if (drag.kind === 'move-magnet') {
       const dx = mm.x - drag.startMmX;
       const dy = mm.y - drag.startMmY;
-      store.updateMagnet(
-        drag.id,
-        { x: snap(drag.origX + dx), y: snap(drag.origY + dy) },
-        false
-      );
+      let nx = snap(drag.origX + dx);
+      let ny = snap(drag.origY + dy);
+      // Aimantation exacte sur les intersections de la grille Switchology (évite un décalage de 0.25 mm)
+      if (plate.gridEnabled) {
+        const { originX: ox, originY: oy } = getGridOrigin(plate);
+        const rawX = drag.origX + dx;
+        const rawY = drag.origY + dy;
+        for (let c = 1; c < plate.cols; c++) {
+          for (let r = 1; r < plate.rows; r++) {
+            const ix = Number((ox + c * plate.cellWidth).toFixed(2));
+            const iy = Number((oy + r * plate.cellHeight).toFixed(2));
+            if (Math.hypot(rawX - ix, rawY - iy) <= 2.0) {
+              nx = ix;
+              ny = iy;
+            }
+          }
+        }
+      }
+      store.updateMagnet(drag.id, { x: nx, y: ny }, false);
     }
   };
 
@@ -573,22 +589,61 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
     activeTab === 'builder'
       ? drag?.kind === 'drag-grid-module' && drag.active
         ? gridDropPlan?.kind === 'swap'
-          ? 'Relâchez pour échanger (⇄) la position des 2 modules'
+          ? tr(
+              'Relâchez pour échanger (⇄) la position des 2 modules',
+              'Release to swap (⇄) the 2 modules'
+            )
           : gridDropPlan?.kind === 'move'
-            ? 'Relâchez pour déplacer le module sur cet emplacement'
+            ? tr(
+                'Relâchez pour déplacer le module sur cet emplacement',
+                'Release to move module to this slot'
+              )
             : gridDropPlan?.kind === 'invalid'
-              ? 'Emplacement bloqué (pas assez de place sans chevaucher un autre module)'
-              : 'Glissez sur une case vide ou sur un autre module pour échanger'
+              ? tr(
+                  'Emplacement bloqué (pas assez de place sans chevaucher un autre module)',
+                  'Blocked slot (not enough room without overlapping another module)'
+                )
+              : tr(
+                  'Glissez sur une case vide ou sur un autre module pour échanger',
+                  'Drag onto an empty slot or another module to swap'
+                )
         : activeModuleTool
-          ? `Cliquez sur une case vide pour poser « ${getModuleDef(activeModuleTool).shortName} » • Glissez un module sur un autre pour échanger`
-          : 'Glissez un module sur un autre pour échanger • Utilisez ••• pour tourner ou retirer'
+          ? (() => {
+              const def = getModuleDef(activeModuleTool);
+              const shortName = getModuleText(def.id, def, locale).shortName;
+              return tr(
+                `Cliquez sur une case vide pour poser « ${shortName} » • Glissez un module sur un autre pour échanger`,
+                `Click an empty slot to place "${shortName}" • Drag a module onto another to swap`
+              );
+            })()
+          : tr(
+              'Glissez un module sur un autre pour échanger • Utilisez ••• pour tourner ou retirer',
+              'Drag a module onto another to swap • Use ••• to rotate or remove'
+            )
       : activeTab === 'designer'
         ? pickingModuleTarget
-          ? 'Mode cible : cliquez sur un module de la plaque pour le choisir comme référence d’alignement (Échap pour annuler)'
+          ? tr(
+              'Mode cible : cliquez sur un module de la plaque pour le choisir comme référence d’alignement (Échap pour annuler)',
+              'Pick mode: click a module on the plate to use as alignment reference (Esc to cancel)'
+            )
           : selectedGraphicIds.length > 1
-            ? `${selectedGraphicIds.length} éléments sélectionnés • Utilisez les outils d'alignement à droite ou les flèches du clavier`
-            : 'Glissez pour aligner (guides aimantés) • Shift+Clic ou cadre pour multi-sélection • Flèches = ±0.5 mm'
-        : 'Cliquez sur la plaque pour ajouter un aimant Ø 3×1 mm • Glissez pour ajuster';
+            ? tr(
+                `${selectedGraphicIds.length} éléments sélectionnés • Utilisez les outils d'alignement à droite ou les flèches du clavier`,
+                `${selectedGraphicIds.length} items selected • Use alignment tools on the right or arrow keys`
+              )
+            : tr(
+                'Glissez pour aligner (guides aimantés) • Shift+Clic ou cadre pour multi-sélection • Flèches = ±0.5 mm',
+                'Drag to align (smart guides) • Shift+Click or marquee to multi-select • Arrows = ±0.5 mm'
+              )
+        : project.magnetDefaults.throughHoles
+          ? tr(
+              'Cliquez sur la plaque pour ajouter un trou traversant • Glissez pour ajuster',
+              'Click the plate to add a through-hole • Drag to adjust'
+            )
+          : tr(
+              'Cliquez sur la plaque pour ajouter un aimant Ø 3×1 mm • Glissez pour ajuster',
+              'Click the plate to add a Ø 3×1 mm magnet • Drag to adjust'
+            );
 
   const openModuleMenu = (e: React.MouseEvent, mod: PlacedModule) => {
     e.stopPropagation();
@@ -1468,14 +1523,14 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             onClick={() => rotateModuleBy(activeMenuModule, 90)}
           >
             <RotateCw size={15} />
-            Rotation CW
+            {tr('Rotation CW', 'Rotate CW')}
           </button>
           <button
             className="module-menu-item"
             onClick={() => rotateModuleBy(activeMenuModule, 270)}
           >
             <RotateCcw size={15} />
-            Rotation CCW
+            {tr('Rotation CCW', 'Rotate CCW')}
           </button>
           <button
             className="module-menu-item danger"
@@ -1485,7 +1540,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             }}
           >
             <Trash2 size={15} />
-            Retirer
+            {tr('Retirer', 'Remove')}
           </button>
         </div>
       )}
@@ -1495,7 +1550,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         <button
           className="btn btn-icon btn-sm"
           onClick={() => setZoom((z) => Math.max(0.45, Number((z / 1.2).toFixed(2))))}
-          title="Dézoomer"
+          title={tr('Dézoomer', 'Zoom out')}
         >
           <ZoomOut size={14} />
         </button>
@@ -1505,7 +1560,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         <button
           className="btn btn-icon btn-sm"
           onClick={() => setZoom((z) => Math.min(8, Number((z * 1.2).toFixed(2))))}
-          title="Zoomer"
+          title={tr('Zoomer', 'Zoom in')}
         >
           <ZoomIn size={14} />
         </button>
@@ -1515,7 +1570,7 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
             setZoom(1);
             setPan({ x: 0, y: 0 });
           }}
-          title="Recentrer la vue"
+          title={tr('Recentrer la vue', 'Reset view')}
         >
           <Maximize2 size={14} />
         </button>
@@ -1523,14 +1578,14 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         <div className="hud-divider" />
 
         <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--text-muted)' }}>
-          Pas
+          {tr('Pas', 'Snap')}
           <select
             className="select"
             style={{ width: 72, padding: '3px 6px', fontSize: 11.5 }}
             value={snapMm}
             onChange={(e) => setSnapMm(Number(e.target.value))}
           >
-            <option value={0}>Libre</option>
+            <option value={0}>{tr('Libre', 'Free')}</option>
             <option value={0.5}>0.5 mm</option>
             <option value={1}>1 mm</option>
             <option value={2.5}>2.5 mm</option>
@@ -1544,17 +1599,23 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           <button
             className={`btn btn-sm ${smartGuidesEnabled ? 'btn-primary' : ''}`}
             onClick={() => setSmartGuidesEnabled((v) => !v)}
-            title="Activer les guides d'alignement magnétiques (centres modules, autres textes et plaque)"
+            title={tr(
+              "Activer les guides d'alignement magnétiques (centres modules, autres textes et plaque)",
+              'Enable smart magnetic alignment guides (module centers, other graphics & plate)'
+            )}
           >
             <Crosshair size={13} />
-            Align. auto
+            {tr('Align. auto', 'Smart Align')}
           </button>
         )}
 
         <button
           className={`btn btn-sm ${showHardware ? 'btn-primary' : ''}`}
           onClick={() => setShowHardware((v) => !v)}
-          title="Afficher le rendu réaliste des modules hardware Switchology"
+          title={tr(
+            'Afficher le rendu réaliste des modules hardware Switchology',
+            'Show realistic Switchology hardware modules'
+          )}
         >
           <Cpu size={13} />
           Hardware
@@ -1564,7 +1625,10 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           <button
             className={`btn btn-sm ${showBacklight ? 'btn-primary' : ''}`}
             onClick={() => setShowBacklight((v) => !v)}
-            title="Allumer ou éteindre le rétroéclairage LED vert Switchology"
+            title={tr(
+              'Allumer ou éteindre le rétroéclairage LED vert Switchology',
+              'Toggle Switchology green LED backlight'
+            )}
           >
             <Lightbulb size={13} />
             LED
@@ -1575,7 +1639,10 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           <button
             className={`btn btn-sm ${showFaceplateInBuilder ? 'btn-primary' : ''}`}
             onClick={() => setShowFaceplateInBuilder((v) => !v)}
-            title="Superposer les graphismes de la faceplate sur le panneau"
+            title={tr(
+              'Superposer les graphismes de la faceplate sur le panneau',
+              'Overlay faceplate graphics on the panel'
+            )}
           >
             <Layers size={13} />
             Faceplate
@@ -1586,7 +1653,10 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
           <button
             className={`btn btn-sm ${showGuides ? 'btn-primary' : ''}`}
             onClick={() => setShowGuides((v) => !v)}
-            title="Afficher les guides d'encombrement des boutons/capuchons"
+            title={tr(
+              "Afficher les guides d'encombrement des boutons/capuchons",
+              'Show button/knob clearance guides'
+            )}
           >
             {showGuides ? <Eye size={13} /> : <EyeOff size={13} />}
             Guides
@@ -1596,10 +1666,16 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
         <button
           className={`btn btn-sm ${shouldShowMagnets ? 'btn-primary' : ''}`}
           onClick={() => setShowMagnetsXray((v) => !v)}
-          title="Afficher les poches d'aimants au dos (rayons X)"
+          title={tr(
+            "Afficher les poches d'aimants au dos (rayons X)",
+            'Show back magnet pockets (X-ray)'
+          )}
         >
           <Magnet size={13} />
-          Aimants ({project.magnets.length})
+          {project.magnetDefaults.throughHoles
+            ? tr('Trous', 'Holes')
+            : tr('Aimants', 'Magnets')}{' '}
+          ({project.magnets.length})
         </button>
 
         <div className="hud-divider" />

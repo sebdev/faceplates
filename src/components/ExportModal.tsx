@@ -8,6 +8,7 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
 import { downloadDxf, downloadSvg } from '../utils/export2d';
 import { downloadMultiColor3mf } from '../utils/export3mf';
@@ -26,26 +27,38 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   magnetDiagnostics,
   onClose,
 }) => {
+  const { tr } = useI18n();
   const { project } = store;
   const { plate } = project;
   const [busy, setBusy] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   const errors = magnetDiagnostics.filter((d) => d.severity === 'error');
 
   const runExport = async (
+    key: string,
     label: string,
     fn: () => Promise<void>
   ) => {
-    setBusy(label);
+    setBusy(key);
     setFeedback(null);
     try {
       await fn();
-      setFeedback(`Export « ${label} » téléchargé avec succès.`);
+      setFeedback({
+        kind: 'success',
+        text: tr(
+          `Export « ${label} » téléchargé avec succès.`,
+          `"${label}" export downloaded successfully.`
+        ),
+      });
     } catch (err) {
-      setFeedback(
-        `Erreur lors de l'export : ${err instanceof Error ? err.message : String(err)}`
-      );
+      setFeedback({
+        kind: 'error',
+        text: tr(
+          `Erreur lors de l'export : ${err instanceof Error ? err.message : String(err)}`,
+          `Export error: ${err instanceof Error ? err.message : String(err)}`
+        ),
+      });
     } finally {
       setBusy(null);
     }
@@ -56,12 +69,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <h3 style={{ margin: 0, fontSize: 16 }}>Exporter la Faceplate (3D & 2D)</h3>
+            <h3 style={{ margin: 0, fontSize: 16 }}>
+              {tr('Exporter la Faceplate (3D & 2D)', 'Export Faceplate (3D & 2D)')}
+            </h3>
             <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
               {project.name} — {plate.width} × {plate.height} × {plate.thickness} mm •{' '}
               {project.magnetDefaults.throughHoles
-                ? `${project.magnets.length} trou(s) collerette Ø ${project.magnetDefaults.counterboreDiameter ?? 9.0} mm (sans aimants)`
-                : `${project.magnets.length} aimant(s) Ø ${project.magnetDefaults.diameter}×${project.magnetDefaults.depth} mm`}
+                ? tr(
+                    `${project.magnets.length} trou(s) collerette Ø ${project.magnetDefaults.counterboreDiameter ?? 9.5} mm (sans aimants)`,
+                    `${project.magnets.length} collar hole(s) Ø ${project.magnetDefaults.counterboreDiameter ?? 9.5} mm (no magnets)`
+                  )
+                : tr(
+                    `${project.magnets.length} aimant(s) Ø ${project.magnetDefaults.diameter}×${project.magnetDefaults.depth} mm`,
+                    `${project.magnets.length} magnet(s) Ø ${project.magnetDefaults.diameter}×${project.magnetDefaults.depth} mm`
+                  )}
             </div>
           </div>
           <button className="btn btn-icon" onClick={onClose}>
@@ -74,9 +95,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div className="alert alert-error">
               <AlertTriangle size={16} />
               <div>
-                Attention : <strong>{errors.length} poche(s) d’aimant</strong> présentent une erreur
-                (collision avec une découpe ou percement de la plaque). Vérifiez l’onglet Aimants
-                avant d’imprimer.
+                {tr('Attention :', 'Warning:')}{' '}
+                <strong>
+                  {tr(
+                    `${errors.length} poche(s) d’aimant`,
+                    `${errors.length} magnet pocket(s)`
+                  )}
+                </strong>{' '}
+                {tr(
+                  'présentent une erreur (collision avec une découpe ou percement de la plaque). Vérifiez l’onglet Aimants avant d’imprimer.',
+                  'have an error (cutout collision or plate breakthrough). Check the Magnets tab before printing.'
+                )}
               </div>
             </div>
           )}
@@ -93,7 +122,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           >
             <div className="field-grid">
               <div className="field">
-                <label>Mode de marquage 3D</label>
+                <label>{tr('Mode de marquage 3D', '3D Marking Mode')}</label>
                 <select
                   className="select"
                   value={plate.markingMode}
@@ -103,13 +132,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     })
                   }
                 >
-                  <option value="inlay">Incrustation affleurante (Multi-couleurs 3MF)</option>
-                  <option value="deboss">Gravure en creux (Deboss)</option>
-                  <option value="emboss">Texte en relief (Emboss)</option>
+                  <option value="inlay">
+                    {tr('Incrustation affleurante (Multi-couleurs 3MF)', 'Flush Inlay (Multi-color 3MF)')}
+                  </option>
+                  <option value="deboss">
+                    {tr('Gravure en creux (Deboss)', 'Recessed Engraving (Deboss)')}
+                  </option>
+                  <option value="emboss">
+                    {tr('Texte en relief (Emboss)', 'Raised Relief (Emboss)')}
+                  </option>
                 </select>
               </div>
               <div className="field">
-                <label>Profondeur / Hauteur (mm)</label>
+                <label>{tr('Profondeur / Hauteur (mm)', 'Depth / Height (mm)')}</label>
                 <input
                   type="number"
                   step="0.05"
@@ -129,7 +164,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 checked={plate.flipFaceDownExport}
                 onChange={(e) => store.updatePlate({ flipFaceDownExport: e.target.checked })}
               />
-              Retourner face avant sur le plateau (recommandé en mode Incrustation sur plateau PEI)
+              {tr(
+                'Retourner face avant sur le plateau (recommandé en mode Incrustation sur plateau PEI)',
+                'Flip front face down on build plate (recommended for Flush Inlay on PEI sheet)'
+              )}
             </label>
           </div>
 
@@ -138,25 +176,34 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div>
               <h4 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Layers size={15} color="#38bdf8" />
-                3MF Multi-Couleurs / Multi-Corps (AMS / MMU)
+                {tr(
+                  '3MF Multi-Couleurs / Multi-Corps (AMS / MMU)',
+                  'Multi-Color / Multi-Body 3MF (AMS / MMU)'
+                )}
               </h4>
               <p>
-                Exporte un assemblage <code>.3mf</code> unique contenant la plaque et chaque couleur
-                de filament dans son propre corps nommé et parfaitement aligné. Prêt pour Bambu
-                Studio, OrcaSlicer et PrusaSlicer.
+                {tr(
+                  'Exporte un assemblage ',
+                  'Exports a single '
+                )}
+                <code>.3mf</code>
+                {tr(
+                  ' unique contenant la plaque et chaque couleur de filament dans son propre corps nommé et parfaitement aligné. Prêt pour Bambu Studio, OrcaSlicer et PrusaSlicer.',
+                  ' assembly containing the plate and each filament color in its own named, perfectly aligned body. Ready for Bambu Studio, OrcaSlicer and PrusaSlicer.'
+                )}
               </p>
             </div>
             <button
               className="btn btn-primary"
               disabled={busy !== null}
               onClick={() =>
-                runExport('3MF multi-couleurs', async () => {
+                runExport('3mf', tr('3MF multi-couleurs', 'Multi-color 3MF'), async () => {
                   const built = await buildPlate3D(project, { applyFlipForExport: true });
                   downloadMultiColor3mf(built, project.name);
                 })
               }
             >
-              {busy === '3MF multi-couleurs' ? (
+              {busy === '3mf' ? (
                 <Loader2 size={14} className="spin" />
               ) : (
                 <Download size={14} />
@@ -170,12 +217,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div>
               <h4 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Box size={15} color="#f59e0b" />
-                STL Binaire (Impression 3D Standard)
+                {tr('STL Binaire (Impression 3D Standard)', 'Binary STL (Standard 3D Printing)')}
               </h4>
               <p>
-                Maillage 100 % étanche (manifold) incluant les découpes et les poches d’aimants au
-                dos. Choisissez un fichier unique (gravure / relief) ou un ZIP de STL séparés par
-                couleur.
+                {tr(
+                  'Maillage 100 % étanche (manifold) incluant les découpes et les poches d’aimants au dos. Choisissez un fichier unique (gravure / relief) ou un ZIP de STL séparés par couleur.',
+                  '100% watertight (manifold) mesh including cutouts and back magnet pockets. Choose a single merged file (deboss / emboss) or a ZIP of separate STLs per color.'
+                )}
               </p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -183,26 +231,26 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="btn btn-amber"
                 disabled={busy !== null}
                 onClick={() =>
-                  runExport('STL unique', async () => {
+                  runExport('stl', tr('STL unique', 'Single STL'), async () => {
                     const built = await buildPlate3D(project, { applyFlipForExport: true });
                     downloadMergedStl(built, project.name);
                   })
                 }
               >
-                {busy === 'STL unique' ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
-                .STL Unique
+                {busy === 'stl' ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
+                {tr('.STL Unique', 'Single .STL')}
               </button>
               <button
                 className="btn btn-sm"
                 disabled={busy !== null}
                 onClick={() =>
-                  runExport('ZIP multi-STL', async () => {
+                  runExport('zip', tr('ZIP multi-STL', 'Multi-STL ZIP'), async () => {
                     const built = await buildPlate3D(project, { applyFlipForExport: true });
                     downloadMultiStlZip(built, project.name);
                   })
                 }
               >
-                ZIP Multi-STL
+                {tr('ZIP Multi-STL', 'Multi-STL ZIP')}
               </button>
             </div>
           </div>
@@ -212,26 +260,33 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div>
               <h4 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <FileCode2 size={15} color="#22c55e" />
-                SVG (1:1 mm) & DXF (CAO / Découpe Laser)
+                {tr('SVG (1:1 mm) & DXF (CAO / Découpe Laser)', 'SVG (1:1 mm) & DXF (CAD / Laser Cutting)')}
               </h4>
               <p>
-                Plans vectoriels exacts organisés par calques (<code>OUTLINE</code>,{' '}
-                <code>CUTOUTS</code>, <code>GRAPHICS</code>, <code>MAGNETS_BACK</code>) pour Fusion
-                360, FreeCAD, LightBurn ou gravure laser.
+                {tr(
+                  'Plans vectoriels exacts organisés par calques (',
+                  'Exact vector drawings organized by layers ('
+                )}
+                <code>OUTLINE</code>, <code>CUTOUTS</code>, <code>GRAPHICS</code>,{' '}
+                <code>MAGNETS_BACK</code>
+                {tr(
+                  ') pour Fusion 360, FreeCAD, LightBurn ou gravure laser.',
+                  ') for Fusion 360, FreeCAD, LightBurn or laser engraving.'
+                )}
               </p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <button
                 className="btn"
                 disabled={busy !== null}
-                onClick={() => runExport('SVG 1:1', () => downloadSvg(project))}
+                onClick={() => runExport('svg', 'SVG 1:1', () => downloadSvg(project))}
               >
                 <Download size={14} /> .SVG
               </button>
               <button
                 className="btn"
                 disabled={busy !== null}
-                onClick={() => runExport('DXF CAO', () => downloadDxf(project))}
+                onClick={() => runExport('dxf', tr('DXF CAO', 'CAD DXF'), () => downloadDxf(project))}
               >
                 <Download size={14} /> .DXF
               </button>
@@ -240,10 +295,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {feedback && (
             <div
-              className={`alert ${feedback.startsWith('Erreur') ? 'alert-error' : 'alert-success'}`}
+              className={`alert ${feedback.kind === 'error' ? 'alert-error' : 'alert-success'}`}
               style={{ marginTop: 12, marginBottom: 0 }}
             >
-              {feedback}
+              {feedback.text}
             </div>
           )}
         </div>

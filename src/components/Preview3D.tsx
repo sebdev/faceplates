@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box, FlipVertical2, Grid, Loader2, RefreshCw } from 'lucide-react';
+import { useI18n } from '../i18n';
 import { FaceplateProject } from '../types/project';
 import { buildPlate3D, BuiltPlate3D } from '../utils/manifoldEngine';
 
@@ -108,6 +109,7 @@ function buildCreasedGeometry(
 }
 
 export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
+  const { locale, tr } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -332,18 +334,21 @@ export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
         {building ? (
           <>
             <Loader2 size={14} className="spin" />
-            <span>Calcul CSG manifold-3d en cours...</span>
+            <span>{tr('Calcul CSG manifold-3d en cours...', 'Computing manifold-3d CSG...')}</span>
           </>
         ) : error ? (
-          <span style={{ color: '#fca5a5' }}>Erreur 3D : {error}</span>
+          <span style={{ color: '#fca5a5' }}>
+            {tr('Erreur 3D :', '3D Error:')} {error}
+          </span>
         ) : stats ? (
           <span>
-            Maillage 100 % étanche • <strong>{stats.parts}</strong> corps •{' '}
-            <strong>{stats.triangles.toLocaleString('fr-FR')}</strong> triangles • ~
-            <strong>{stats.grams} g</strong> PLA ({stats.ms} ms)
+            {tr('Maillage 100 % étanche', '100% watertight mesh')} • <strong>{stats.parts}</strong>{' '}
+            {tr('corps', stats.parts > 1 ? 'bodies' : 'body')} •{' '}
+            <strong>{stats.triangles.toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US')}</strong>{' '}
+            triangles • ~<strong>{stats.grams} g</strong> PLA ({stats.ms} ms)
           </span>
         ) : (
-          <span>Vue 3D interactive</span>
+          <span>{tr('Vue 3D interactive', 'Interactive 3D view')}</span>
         )}
       </div>
 
@@ -354,13 +359,13 @@ export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
           <Box size={13} /> Iso
         </button>
         <button className="btn btn-sm" onClick={() => setCameraPreset('front')}>
-          Face Avant
+          {tr('Face Avant', 'Front')}
         </button>
         <button className="btn btn-sm btn-amber" onClick={() => setCameraPreset('back')}>
-          <FlipVertical2 size={13} /> Dos (Aimants)
+          <FlipVertical2 size={13} /> {tr('Dos (Aimants)', 'Back (Magnets)')}
         </button>
         <button className="btn btn-sm" onClick={() => setCameraPreset('side')}>
-          Tranche
+          {tr('Tranche', 'Side')}
         </button>
 
         <div className="hud-divider" />
@@ -368,15 +373,18 @@ export const Preview3D: React.FC<Preview3DProps> = ({ project, onBuilt }) => {
         <button
           className={`btn btn-sm ${showBed ? 'btn-primary' : ''}`}
           onClick={() => setShowBed((v) => !v)}
-          title="Afficher le plateau d'impression 256×256 mm"
+          title={tr(
+            "Afficher le plateau d'impression 256×256 mm",
+            'Show 256×256 mm build plate'
+          )}
         >
-          <Grid size={13} /> Plateau
+          <Grid size={13} /> {tr('Plateau', 'Bed')}
         </button>
         <button
           className={`btn btn-sm ${wireframe ? 'btn-primary' : ''}`}
           onClick={() => setWireframe((v) => !v)}
         >
-          <RefreshCw size={13} /> Filaire
+          <RefreshCw size={13} /> {tr('Filaire', 'Wireframe')}
         </button>
       </div>
     </div>

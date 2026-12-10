@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { PROJECT_TEMPLATES } from '../data/presets';
+import { getTemplateLabel, Locale, useI18n } from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
 import { LibraryEntry } from '../types/project';
 
@@ -49,9 +50,9 @@ function downloadSingleEntryJson(entry: LibraryEntry) {
   URL.revokeObjectURL(url);
 }
 
-function formatDateFr(iso: string): string {
+function formatDateLocale(iso: string, locale: Locale): string {
   try {
-    return new Date(iso).toLocaleString('fr-FR', {
+    return new Date(iso).toLocaleString(locale === 'fr' ? 'fr-FR' : 'en-US', {
       day: '2-digit',
       month: '2-digit',
       year: '2-digit',
@@ -64,6 +65,7 @@ function formatDateFr(iso: string): string {
 }
 
 export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) => {
+  const { locale, tr } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(
@@ -85,12 +87,21 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
             kind: 'success',
             text:
               importMode === 'replace'
-                ? `Bibliothèque remplacée (${res.count} projet${res.count > 1 ? 's' : ''}).`
-                : `${res.count} projet${res.count > 1 ? 's' : ''} importé${res.count > 1 ? 's' : ''} dans la bibliothèque.`,
+                ? tr(
+                    `Bibliothèque remplacée (${res.count} projet${res.count > 1 ? 's' : ''}).`,
+                    `Library replaced (${res.count} project${res.count > 1 ? 's' : ''}).`
+                  )
+                : tr(
+                    `${res.count} projet${res.count > 1 ? 's' : ''} importé${res.count > 1 ? 's' : ''} dans la bibliothèque.`,
+                    `${res.count} project${res.count > 1 ? 's' : ''} imported into the library.`
+                  ),
           });
         }
       } catch {
-        setFeedback({ kind: 'error', text: 'Impossible de lire le fichier JSON.' });
+        setFeedback({
+          kind: 'error',
+          text: tr('Impossible de lire le fichier JSON.', 'Unable to read JSON file.'),
+        });
       }
     };
     reader.readAsText(file);
@@ -109,10 +120,13 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
             <Library size={18} color="#38bdf8" />
             <div>
               <h3 style={{ margin: 0, fontSize: 16 }}>
-                Bibliothèque de Projets ({store.library.entries.length})
+                {tr('Bibliothèque de Projets', 'Project Library')} ({store.library.entries.length})
               </h3>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                Tous vos projets sont enregistrés ensemble et exportables dans un seul fichier JSON.
+                {tr(
+                  'Tous vos projets sont enregistrés ensemble et exportables dans un seul fichier JSON.',
+                  'All your projects are saved together and exportable as a single JSON file.'
+                )}
               </div>
             </div>
           </div>
@@ -143,32 +157,41 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
                 downloadLibraryJsonFile(store);
                 setFeedback({
                   kind: 'success',
-                  text: `Bibliothèque complète téléchargée (${store.library.entries.length} projet${store.library.entries.length > 1 ? 's' : ''}) dans faceplates-library.json.`,
+                  text: tr(
+                    `Bibliothèque complète téléchargée (${store.library.entries.length} projet${store.library.entries.length > 1 ? 's' : ''}) dans faceplates-library.json.`,
+                    `Full library downloaded (${store.library.entries.length} project${store.library.entries.length > 1 ? 's' : ''}) as faceplates-library.json.`
+                  ),
                 });
               }}
             >
               <Download size={14} />
-              Sauvegarder la bibliothèque (1 seul .json)
+              {tr('Sauvegarder la bibliothèque (1 seul .json)', 'Save library (single .json)')}
             </button>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <select
                 className="select"
-                style={{ width: 150, padding: '5px 8px', fontSize: 12 }}
+                style={{ width: 155, padding: '5px 8px', fontSize: 12 }}
                 value={importMode}
                 onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
-                title="Comportement lors de l'import d'un fichier bibliothèque"
+                title={tr(
+                  "Comportement lors de l'import d'un fichier bibliothèque",
+                  'Behavior when importing a library file'
+                )}
               >
-                <option value="merge">Import : Fusionner</option>
-                <option value="replace">Import : Remplacer tout</option>
+                <option value="merge">{tr('Import : Fusionner', 'Import: Merge')}</option>
+                <option value="replace">{tr('Import : Remplacer tout', 'Import: Replace all')}</option>
               </select>
               <button
                 className="btn"
                 onClick={() => fileInputRef.current?.click()}
-                title="Charger une bibliothèque (.json) ou ajouter un projet individuel"
+                title={tr(
+                  'Charger une bibliothèque (.json) ou ajouter un projet individuel',
+                  'Load a library (.json) or add a single project'
+                )}
               >
                 <Upload size={14} />
-                Importer .json
+                {tr('Importer .json', 'Import .json')}
               </button>
               <input
                 ref={fileInputRef}
@@ -197,10 +220,13 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
                 store.createFaceplateKeepingModules();
                 onClose();
               }}
-              title="Crée une nouvelle faceplate en conservant exactement vos modules et aimants actuels"
+              title={tr(
+                'Crée une nouvelle faceplate en conservant exactement vos modules et aimants actuels',
+                'Create a new faceplate keeping your current modules and magnets'
+              )}
             >
               <Layers size={14} />
-              + Nouvelle faceplate (mêmes modules)
+              {tr('+ Nouvelle faceplate (mêmes modules)', '+ New faceplate (same modules)')}
             </button>
 
             <button
@@ -211,12 +237,12 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
               }}
             >
               <FilePlus2 size={14} />
-              + Projet vierge
+              {tr('+ Projet vierge', '+ Blank project')}
             </button>
 
             <select
               className="select"
-              style={{ width: 210 }}
+              style={{ width: 215 }}
               value=""
               onChange={(e) => {
                 const tpl = PROJECT_TEMPLATES.find((t) => t.id === e.target.value);
@@ -227,11 +253,11 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
               }}
             >
               <option value="" disabled>
-                + Ajouter depuis un modèle...
+                {tr('+ Ajouter depuis un modèle...', '+ Add from template...')}
               </option>
               {PROJECT_TEMPLATES.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name}
+                  {getTemplateLabel(t.id, t.name, locale)}
                 </option>
               ))}
             </select>
@@ -293,16 +319,26 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
                             gap: 3,
                           }}
                         >
-                          <Check size={10} /> Actif
+                          <Check size={10} /> {tr('Actif', 'Active')}
                         </span>
                       )}
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
                       {p.plate.width}×{p.plate.height} mm ({p.plate.cols}×{p.plate.rows}) •{' '}
                       {p.modules.length} module{p.modules.length > 1 ? 's' : ''} •{' '}
-                      {p.graphics.length} graphisme{p.graphics.length > 1 ? 's' : ''} •{' '}
-                      {p.magnets.length} aimant{p.magnets.length > 1 ? 's' : ''}
-                      {entry.updatedAt ? ` • Modifié ${formatDateFr(entry.updatedAt)}` : ''}
+                      {p.graphics.length}{' '}
+                      {tr(
+                        `graphisme${p.graphics.length > 1 ? 's' : ''}`,
+                        `graphic${p.graphics.length > 1 ? 's' : ''}`
+                      )}{' '}
+                      • {p.magnets.length}{' '}
+                      {tr(
+                        `aimant${p.magnets.length > 1 ? 's' : ''}`,
+                        `magnet${p.magnets.length > 1 ? 's' : ''}`
+                      )}
+                      {entry.updatedAt
+                        ? ` • ${tr('Modifié', 'Updated')} ${formatDateLocale(entry.updatedAt, locale)}`
+                        : ''}
                     </div>
                   </div>
 
@@ -317,22 +353,22 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
                           store.selectLibraryProject(entry.id);
                           onClose();
                         }}
-                        title="Ouvrir ce projet"
+                        title={tr('Ouvrir ce projet', 'Open this project')}
                       >
-                        <FolderOpen size={12} /> Ouvrir
+                        <FolderOpen size={12} /> {tr('Ouvrir', 'Open')}
                       </button>
                     )}
                     <button
                       className="btn btn-icon btn-sm"
                       onClick={() => store.duplicateLibraryProject(entry.id)}
-                      title="Dupliquer ce projet"
+                      title={tr('Dupliquer ce projet', 'Duplicate this project')}
                     >
                       <Copy size={12} />
                     </button>
                     <button
                       className="btn btn-icon btn-sm"
                       onClick={() => downloadSingleEntryJson(entry)}
-                      title="Exporter uniquement ce projet (.json)"
+                      title={tr('Exporter uniquement ce projet (.json)', 'Export only this project (.json)')}
                     >
                       <Download size={12} />
                     </button>
@@ -340,11 +376,18 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
                       className="btn btn-danger btn-icon btn-sm"
                       disabled={store.library.entries.length <= 1}
                       onClick={() => {
-                        if (window.confirm(`Supprimer le projet « ${p.name} » de la bibliothèque ?`)) {
+                        if (
+                          window.confirm(
+                            tr(
+                              `Supprimer le projet « ${p.name} » de la bibliothèque ?`,
+                              `Delete project "${p.name}" from the library?`
+                            )
+                          )
+                        ) {
                           store.deleteLibraryProject(entry.id);
                         }
                       }}
-                      title="Supprimer de la bibliothèque"
+                      title={tr('Supprimer de la bibliothèque', 'Delete from library')}
                     >
                       <Trash2 size={12} />
                     </button>

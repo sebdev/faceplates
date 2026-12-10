@@ -4,6 +4,7 @@ import {
   Cpu,
   Download,
   FolderOpen,
+  Globe,
   Grid3X3,
   Library,
   Magnet,
@@ -12,6 +13,7 @@ import {
   Save,
   Undo2,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab } from '../types/project';
 import { downloadLibraryJsonFile } from './LibraryModal';
@@ -33,6 +35,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenExport,
   magnetErrorCount,
 }) => {
+  const { locale, toggleLocale, tr } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleLoadJson = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -47,7 +50,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           alert(res.error);
         }
       } catch {
-        alert('Impossible de lire le fichier JSON.');
+        alert(tr('Impossible de lire le fichier JSON.', 'Unable to read JSON file.'));
       }
     };
     reader.readAsText(file);
@@ -67,17 +70,20 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           className="btn"
           onClick={onOpenLibrary}
-          title="Ouvrir la bibliothèque de projets (tous sauvegardés dans un seul JSON)"
+          title={tr(
+            'Ouvrir la bibliothèque de projets (tous sauvegardés dans un seul JSON)',
+            'Open project library (all saved in a single JSON file)'
+          )}
         >
           <Library size={14} color="#38bdf8" />
-          Bibliothèque ({store.library.entries.length})
+          {tr('Bibliothèque', 'Library')} ({store.library.entries.length})
         </button>
 
         <input
           className="project-name-input"
           value={store.project.name}
           onChange={(e) => store.setProjectName(e.target.value)}
-          title="Renommer le projet actif"
+          title={tr('Renommer le projet actif', 'Rename active project')}
         />
       </div>
 
@@ -95,7 +101,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={() => onTabChange('magnets')}
           >
             <Magnet size={14} />
-            2. Aimants
+            {tr('2. Aimants', '2. Magnets')}
             {magnetErrorCount > 0 && (
               <span
                 style={{
@@ -115,24 +121,34 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={() => onTabChange('designer')}
           >
             <PenTool size={14} />
-            3. Designer 2D
+            {tr('3. Designer 2D', '3. 2D Designer')}
           </button>
           <button
             className={`tab-btn ${activeTab === 'preview3d' ? 'active' : ''}`}
             onClick={() => onTabChange('preview3d')}
           >
             <Box size={14} />
-            4. Vue 3D
+            {tr('4. Vue 3D', '4. 3D Preview')}
           </button>
         </div>
       </nav>
 
       <div className="topbar-right">
         <button
+          className="btn btn-sm"
+          onClick={toggleLocale}
+          title={tr('Passer l’interface en anglais (EN)', 'Switch interface to French (FR)')}
+          style={{ fontWeight: 700, letterSpacing: '0.04em', padding: '5px 8px' }}
+        >
+          <Globe size={13} color="#38bdf8" />
+          {locale === 'fr' ? 'FR' : 'EN'}
+        </button>
+
+        <button
           className="btn btn-icon"
           onClick={store.undo}
           disabled={!store.canUndo}
-          title="Annuler (Ctrl+Z)"
+          title={tr('Annuler (Ctrl+Z)', 'Undo (Ctrl+Z)')}
         >
           <Undo2 size={14} />
         </button>
@@ -140,7 +156,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="btn btn-icon"
           onClick={store.redo}
           disabled={!store.canRedo}
-          title="Rétablir (Ctrl+Y)"
+          title={tr('Rétablir (Ctrl+Y)', 'Redo (Ctrl+Y)')}
         >
           <Redo2 size={14} />
         </button>
@@ -148,14 +164,20 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           className="btn btn-icon"
           onClick={() => downloadLibraryJsonFile(store)}
-          title="Sauvegarder toute la bibliothèque (1 seul fichier faceplates-library.json)"
+          title={tr(
+            'Sauvegarder toute la bibliothèque (1 seul fichier faceplates-library.json)',
+            'Save entire library (single faceplates-library.json file)'
+          )}
         >
           <Save size={14} />
         </button>
         <button
           className="btn btn-icon"
           onClick={() => fileInputRef.current?.click()}
-          title="Importer une bibliothèque ou un projet (.json)"
+          title={tr(
+            'Importer une bibliothèque ou un projet (.json)',
+            'Import a library or project (.json)'
+          )}
         >
           <FolderOpen size={14} />
         </button>
@@ -169,7 +191,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button className="btn btn-primary" onClick={onOpenExport}>
           <Download size={14} />
-          Exporter 3D / 2D
+          {tr('Exporter 3D / 2D', 'Export 3D / 2D')}
         </button>
       </div>
     </header>

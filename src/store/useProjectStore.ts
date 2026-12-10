@@ -24,6 +24,7 @@ import {
   generateAutoMagnets,
   getGraphicBounds,
   getGridCellCenter,
+  getGridOrigin,
   getModuleCutoutBounds,
   getModuleSpan,
   modulesOverlapOnGrid,
@@ -35,6 +36,57 @@ const MAX_HISTORY = 50;
 
 function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/**
+ * Recale proprement les aimants proches d'une intersection interne de la grille Switchology
+ * sur les coordonnées exactes (originX + c * cellWidth, originY + r * cellHeight).
+ * Utile lors d'un changement de dimensions / pas de grille ou au chargement d'un ancien projet.
+ */
+function alignMagnetsToGrid(
+  newPlate: PlateConfig,
+  magnets: MagnetPocket[],
+  oldPlate?: PlateConfig
+): MagnetPocket[] {
+  if (!newPlate.gridEnabled || magnets.length === 0) return magnets;
+  const refPlate = oldPlate && oldPlate.gridEnabled ? oldPlate : newPlate;
+  const refOrigin = getGridOrigin(refPlate);
+  const newOrigin = getGridOrigin(newPlate);
+  const maxSnapDist = oldPlate ? 1.8 : 2.5;
+
+  return magnets.map((mag) => {
+    let bestC = -1;
+    let bestR = -1;
+    let bestDist = Infinity;
+
+    for (let c = 1; c < refPlate.cols; c++) {
+      for (let r = 1; r < refPlate.rows; r++) {
+        const ix = refOrigin.originX + c * refPlate.cellWidth;
+        const iy = refOrigin.originY + r * refPlate.cellHeight;
+        const d = Math.hypot(mag.x - ix, mag.y - iy);
+        if (d < bestDist) {
+          bestDist = d;
+          bestC = c;
+          bestR = r;
+        }
+      }
+    }
+
+    if (
+      bestDist <= maxSnapDist &&
+      bestC >= 1 &&
+      bestC < newPlate.cols &&
+      bestR >= 1 &&
+      bestR < newPlate.rows
+    ) {
+      return {
+        ...mag,
+        x: Number((newOrigin.originX + bestC * newPlate.cellWidth).toFixed(2)),
+        y: Number((newOrigin.originY + bestR * newPlate.cellHeight).toFixed(2)),
+      };
+    }
+    return mag;
+  });
 }
 
 function normalizeGridModules(project: FaceplateProject): FaceplateProject {
@@ -128,7 +180,9 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
     return mag;
   });
 
-  return { ...project, modules, magnetDefaults, magnets };
+  const alignedMagnets = alignMagnetsToGrid(plate, magnets);
+
+  return { ...project, modules, magnetDefaults, magnets: alignedMagnets };
 }
 
 function deepClone<T>(obj: T): T {
@@ -506,7 +560,17 @@ export function useProjectStore() {
           const center = getGridCellCenter(plate, clampedCol, clampedRow, colSpan, rowSpan);
           return { ...m, col: clampedCol, row: clampedRow, ...center };
         });
-        return { ...p, plate, modules };
+        const gridGeometryChanged =
+          plate.width !== p.plate.width ||
+          plate.height !== p.plate.height ||
+          plate.cols !== p.plate.cols ||
+          plate.rows !== p.plate.rows ||
+          plate.cellWidth !== p.plate.cellWidth ||
+          plate.cellHeight !== p.plate.cellHeight;
+        const magnets = gridGeometryChanged
+          ? alignMagnetsToGrid(plate, p.magnets, p.plate)
+          : p.magnets;
+        return { ...p, plate, modules, magnets };
       });
     },
     [commit]

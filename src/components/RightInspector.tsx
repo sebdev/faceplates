@@ -18,6 +18,13 @@ import {
 } from 'lucide-react';
 import { COCKPIT_ICONS } from '../data/icons';
 import { getModuleDef, MODULE_CATALOG } from '../data/modules';
+import {
+  getFontLabel,
+  getIconLabel,
+  getModuleText,
+  translateMagnetDiagnosticMessage,
+  useI18n,
+} from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
 import { FontId, GraphicElement } from '../types/project';
 import { FONT_LIST } from '../utils/fontEngine';
@@ -40,6 +47,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   onChangeReferenceModule,
   onTogglePickModuleTarget,
 }) => {
+  const { locale, tr } = useI18n();
   const { project, selection, selectedGraphicIds } = store;
   const [moduleAlignGap, setModuleAlignGap] = useState(2.2);
 
@@ -102,13 +110,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
         }}
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <Crosshair size={11} color="#f59e0b" /> Aligner par rapport à un module
+          <Crosshair size={11} color="#f59e0b" /> {tr('Aligner par rapport à un module', 'Align to a module')}
         </span>
       </div>
 
       {project.modules.length === 0 ? (
         <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-          Aucun module posé sur la plaque.
+          {tr('Aucun module posé sur la plaque.', 'No module placed on the plate.')}
         </div>
       ) : (
         <>
@@ -121,12 +129,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             >
               {project.modules.map((m) => {
                 const def = getModuleDef(m.moduleId);
+                const mText = getModuleText(def.id, def, locale);
                 const posLabel = m.gridLocked
-                  ? `C${m.col + 1}·L${m.row + 1}`
+                  ? `${tr('C', 'C')}${m.col + 1}·${tr('L', 'R')}${m.row + 1}`
                   : `(${m.x.toFixed(0)},${m.y.toFixed(0)})`;
                 return (
                   <option key={m.id} value={m.id}>
-                    {posLabel} — {def.shortName}
+                    {posLabel} — {mText.shortName}
                   </option>
                 );
               })}
@@ -134,11 +143,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <button
               className={`btn btn-sm ${pickingModuleTarget ? 'btn-amber' : ''}`}
               style={{ padding: '4px 8px', flexShrink: 0 }}
-              title="Cliquer directement sur un module de la plaque pour le sélectionner comme référence"
+              title={tr(
+                'Cliquer directement sur un module de la plaque pour le sélectionner comme référence',
+                'Click directly on a module on the plate to select it as reference'
+              )}
               onClick={() => onTogglePickModuleTarget?.()}
             >
               <Crosshair size={12} />
-              {pickingModuleTarget ? 'Cliquez...' : 'Cibler'}
+              {pickingModuleTarget ? tr('Cliquez...', 'Click...') : tr('Cibler', 'Pick')}
             </button>
           </div>
 
@@ -149,7 +161,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'centerX', moduleAlignGap)
               }
             >
-              Centrer X
+              {tr('Centrer X', 'Center X')}
             </button>
             <button
               className="btn btn-sm"
@@ -157,7 +169,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'centerY', moduleAlignGap)
               }
             >
-              Centrer Y
+              {tr('Centrer Y', 'Center Y')}
             </button>
             <button
               className="btn btn-sm"
@@ -165,7 +177,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'centerXY', moduleAlignGap)
               }
             >
-              Centre X+Y
+              {tr('Centre X+Y', 'Center X+Y')}
             </button>
           </div>
 
@@ -179,9 +191,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               marginBottom: 4,
             }}
           >
-            <span>Placer autour de la découpe</span>
+            <span>{tr('Placer autour de la découpe', 'Place around cutout')}</span>
             <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              Marge
+              {tr('Marge', 'Gap')}
               <input
                 type="number"
                 step="0.5"
@@ -203,7 +215,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'above', moduleAlignGap)
               }
             >
-              Au-dessus
+              {tr('Au-dessus', 'Above')}
             </button>
             <button
               className="btn btn-sm"
@@ -211,7 +223,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'below', moduleAlignGap)
               }
             >
-              En dessous
+              {tr('En dessous', 'Below')}
             </button>
             <button
               className="btn btn-sm"
@@ -219,7 +231,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'toLeft', moduleAlignGap)
               }
             >
-              À gauche
+              {tr('À gauche', 'Left of')}
             </button>
             <button
               className="btn btn-sm"
@@ -227,18 +239,18 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'toRight', moduleAlignGap)
               }
             >
-              À droite
+              {tr('À droite', 'Right of')}
             </button>
           </div>
 
           <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginBottom: 4 }}>
-            Bords de l’emplacement du module
+            {tr('Bords de l’emplacement du module', 'Module slot edges')}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
             <button
               className="btn btn-icon btn-sm"
               style={{ width: '100%' }}
-              title="Bord gauche de l'emplacement du module"
+              title={tr("Bord gauche de l'emplacement du module", 'Left edge of module slot')}
               onClick={() =>
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'left', moduleAlignGap)
               }
@@ -248,7 +260,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <button
               className="btn btn-icon btn-sm"
               style={{ width: '100%' }}
-              title="Bord droit de l'emplacement du module"
+              title={tr("Bord droit de l'emplacement du module", 'Right edge of module slot')}
               onClick={() =>
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'right', moduleAlignGap)
               }
@@ -258,7 +270,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <button
               className="btn btn-icon btn-sm"
               style={{ width: '100%' }}
-              title="Bord haut de l'emplacement du module"
+              title={tr("Bord haut de l'emplacement du module", 'Top edge of module slot')}
               onClick={() =>
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'top', moduleAlignGap)
               }
@@ -268,7 +280,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <button
               className="btn btn-icon btn-sm"
               style={{ width: '100%' }}
-              title="Bord bas de l'emplacement du module"
+              title={tr("Bord bas de l'emplacement du module", 'Bottom edge of module slot')}
               onClick={() =>
                 store.alignGraphicsToModule(targetGraphicIds, effectiveRefModuleId, 'bottom', moduleAlignGap)
               }
@@ -290,19 +302,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       {selectedModule && (
         <div className="panel-section">
           <h3 className="panel-title">
-            Module Sélectionné
+            {tr('Module Sélectionné', 'Selected Module')}
             <div style={{ display: 'flex', gap: 4 }}>
               <button
                 className="btn btn-icon btn-sm"
                 onClick={store.duplicateSelected}
-                title="Dupliquer"
+                title={tr('Dupliquer', 'Duplicate')}
               >
                 <Copy size={12} />
               </button>
               <button
                 className="btn btn-danger btn-icon btn-sm"
                 onClick={() => store.removeModule(selectedModule.id)}
-                title="Supprimer"
+                title={tr('Supprimer', 'Delete')}
               >
                 <Trash2 size={12} />
               </button>
@@ -310,7 +322,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </h3>
 
           <div className="field">
-            <label>Type de module</label>
+            <label>{tr('Type de module', 'Module Type')}</label>
             <select
               className="select"
               value={selectedModule.moduleId}
@@ -320,7 +332,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             >
               {MODULE_CATALOG.map((m) => (
                 <option key={m.id} value={m.id}>
-                  {m.name}
+                  {getModuleText(m.id, m, locale).name}
                 </option>
               ))}
             </select>
@@ -334,7 +346,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 store.updateModule(selectedModule.id, { gridLocked: e.target.checked })
               }
             />
-            Verrouillé sur la grille Switchology
+            {tr('Verrouillé sur la grille Switchology', 'Locked to Switchology grid')}
           </label>
 
           {selectedModule.gridLocked ? (() => {
@@ -345,12 +357,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <div style={{ marginTop: 6 }}>
                 {(colSpan > 1 || rowSpan > 1) && (
                   <div style={{ fontSize: 11, color: '#fbbf24', marginBottom: 6 }}>
-                    Emprise : <strong>{colSpan}×{rowSpan}</strong> ({colSpan * rowSpan} emplacements)
+                    {tr('Emprise :', 'Footprint:')} <strong>{colSpan}×{rowSpan}</strong> ({colSpan * rowSpan}{' '}
+                    {tr('emplacements', 'slots')})
                   </div>
                 )}
                 <div className="field-grid">
                   <div className="field">
-                    <label>Colonne (1–{maxCol})</label>
+                    <label>{tr('Colonne', 'Column')} (1–{maxCol})</label>
                     <input
                       type="number"
                       min={1}
@@ -363,7 +376,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     />
                   </div>
                   <div className="field">
-                    <label>Ligne (1–{maxRow})</label>
+                    <label>{tr('Ligne', 'Row')} (1–{maxRow})</label>
                     <input
                       type="number"
                       min={1}
@@ -381,7 +394,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           })() : (
             <div className="field-grid" style={{ marginTop: 6 }}>
               <div className="field">
-                <label>Centre X (mm)</label>
+                <label>{tr('Centre X (mm)', 'Center X (mm)')}</label>
                 <input
                   type="number"
                   step="0.5"
@@ -393,7 +406,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 />
               </div>
               <div className="field">
-                <label>Centre Y (mm)</label>
+                <label>{tr('Centre Y (mm)', 'Center Y (mm)')}</label>
                 <input
                   type="number"
                   step="0.5"
@@ -408,7 +421,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           )}
 
           <div className="field" style={{ marginTop: 8 }}>
-            <label>Orientation</label>
+            <label>{tr('Orientation', 'Rotation')}</label>
             <div style={{ display: 'flex', gap: 4 }}>
               {([0, 90, 180, 270] as const).map((deg) => (
                 <button
@@ -426,7 +439,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           {selectedModule.moduleId === 'custom-cutout' && (
             <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
               <div className="field">
-                <label>Forme de découpe</label>
+                <label>{tr('Forme de découpe', 'Cutout Shape')}</label>
                 <select
                   className="select"
                   value={selectedModule.customShape ?? 'circle'}
@@ -436,17 +449,17 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     })
                   }
                 >
-                  <option value="circle">Cercle</option>
-                  <option value="rect">Rectangle arrondi</option>
-                  <option value="slot">Fente oblongue</option>
+                  <option value="circle">{tr('Cercle', 'Circle')}</option>
+                  <option value="rect">{tr('Rectangle arrondi', 'Rounded rectangle')}</option>
+                  <option value="slot">{tr('Fente oblongue', 'Oblong slot')}</option>
                 </select>
               </div>
               <div className="field-grid">
                 <div className="field">
                   <label>
                     {(selectedModule.customShape ?? 'circle') === 'circle'
-                      ? 'Diamètre (mm)'
-                      : 'Largeur (mm)'}
+                      ? tr('Diamètre (mm)', 'Diameter (mm)')
+                      : tr('Largeur (mm)', 'Width (mm)')}
                   </label>
                   <input
                     type="number"
@@ -463,7 +476,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
                 {(selectedModule.customShape ?? 'circle') !== 'circle' && (
                   <div className="field">
-                    <label>Hauteur (mm)</label>
+                    <label>{tr('Hauteur (mm)', 'Height (mm)')}</label>
                     <input
                       type="number"
                       step="0.5"
@@ -484,32 +497,32 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
           <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
             <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6 }}>
-              Ancrage rapide d’étiquette autour du module :
+              {tr('Ancrage rapide d’étiquette autour du module :', 'Quick label placement around module:')}
             </div>
             <div className="field-grid">
               <button
                 className="btn btn-sm"
                 onClick={() => store.addQuickLabelForModule(selectedModule, 'top', 'ON')}
               >
-                + Label Haut
+                {tr('+ Label Haut', '+ Top Label')}
               </button>
               <button
                 className="btn btn-sm"
                 onClick={() => store.addQuickLabelForModule(selectedModule, 'bottom', 'OFF')}
               >
-                + Label Bas
+                {tr('+ Label Bas', '+ Bottom Label')}
               </button>
               <button
                 className="btn btn-sm"
                 onClick={() => store.addQuickLabelForModule(selectedModule, 'left', 'L')}
               >
-                + Label Gauche
+                {tr('+ Label Gauche', '+ Left Label')}
               </button>
               <button
                 className="btn btn-sm"
                 onClick={() => store.addQuickLabelForModule(selectedModule, 'right', 'R')}
               >
-                + Label Droite
+                {tr('+ Label Droite', '+ Right Label')}
               </button>
             </div>
             {getModuleDef(selectedModule.moduleId).category === 'rotary' && (
@@ -533,7 +546,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   } as Omit<GraphicElement, 'id'>)
                 }
               >
-                <RotateCw size={12} /> + Graduations radiales centrées
+                <RotateCw size={12} /> {tr('+ Graduations radiales centrées', '+ Centered radial ticks')}
               </button>
             )}
           </div>
@@ -543,19 +556,22 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       {isMultiGraphics && (
         <div className="panel-section">
           <h3 className="panel-title">
-            <span>Alignement ({selectedGraphicIds.length} éléments)</span>
+            <span>
+              {tr('Alignement', 'Alignment')} ({selectedGraphicIds.length}{' '}
+              {tr('éléments', 'items')})
+            </span>
             <div style={{ display: 'flex', gap: 4 }}>
               <button
                 className="btn btn-icon btn-sm"
                 onClick={store.duplicateSelected}
-                title="Dupliquer le groupe (Ctrl+D)"
+                title={tr('Dupliquer le groupe (Ctrl+D)', 'Duplicate group (Ctrl+D)')}
               >
                 <Copy size={12} />
               </button>
               <button
                 className="btn btn-danger btn-icon btn-sm"
                 onClick={store.deleteSelected}
-                title="Supprimer le groupe (Suppr)"
+                title={tr('Supprimer le groupe (Suppr)', 'Delete group (Del)')}
               >
                 <Trash2 size={12} />
               </button>
@@ -563,12 +579,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </h3>
 
           <div className="field">
-            <label>Aligner entre eux</label>
+            <label>{tr('Aligner entre eux', 'Align to each other')}</label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4 }}>
               <button
                 className="btn btn-icon btn-sm"
                 style={{ width: '100%' }}
-                title="Aligner à gauche"
+                title={tr('Aligner à gauche', 'Align left')}
                 onClick={() => store.alignGraphics(selectedGraphicIds, 'left', 'selection')}
               >
                 <AlignStartVertical size={14} />
@@ -576,7 +592,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <button
                 className="btn btn-icon btn-sm"
                 style={{ width: '100%' }}
-                title="Centrer horizontalement"
+                title={tr('Centrer horizontalement', 'Center horizontally')}
                 onClick={() => store.alignGraphics(selectedGraphicIds, 'centerX', 'selection')}
               >
                 <AlignCenterVertical size={14} />
@@ -584,7 +600,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <button
                 className="btn btn-icon btn-sm"
                 style={{ width: '100%' }}
-                title="Aligner à droite"
+                title={tr('Aligner à droite', 'Align right')}
                 onClick={() => store.alignGraphics(selectedGraphicIds, 'right', 'selection')}
               >
                 <AlignEndVertical size={14} />
@@ -592,7 +608,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <button
                 className="btn btn-icon btn-sm"
                 style={{ width: '100%' }}
-                title="Aligner en haut"
+                title={tr('Aligner en haut', 'Align top')}
                 onClick={() => store.alignGraphics(selectedGraphicIds, 'top', 'selection')}
               >
                 <AlignStartHorizontal size={14} />
@@ -600,7 +616,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <button
                 className="btn btn-icon btn-sm"
                 style={{ width: '100%' }}
-                title="Centrer verticalement"
+                title={tr('Centrer verticalement', 'Center vertically')}
                 onClick={() => store.alignGraphics(selectedGraphicIds, 'centerY', 'selection')}
               >
                 <AlignCenterHorizontal size={14} />
@@ -608,7 +624,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               <button
                 className="btn btn-icon btn-sm"
                 style={{ width: '100%' }}
-                title="Aligner en bas"
+                title={tr('Aligner en bas', 'Align bottom')}
                 onClick={() => store.alignGraphics(selectedGraphicIds, 'bottom', 'selection')}
               >
                 <AlignEndHorizontal size={14} />
@@ -618,8 +634,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
           <div className="field" style={{ marginTop: 8 }}>
             <label>
-              Distribuer uniformément
-              {selectedGraphicIds.length < 3 && <span className="badge">3+ requis</span>}
+              {tr('Distribuer uniformément', 'Distribute evenly')}
+              {selectedGraphicIds.length < 3 && (
+                <span className="badge">{tr('3+ requis', '3+ required')}</span>
+              )}
             </label>
             <div className="field-grid">
               <button
@@ -644,7 +662,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
 
           <div className="field" style={{ marginTop: 8 }}>
-            <label>Couleur / Filament du groupe</label>
+            <label>{tr('Couleur / Filament du groupe', 'Group Color / Filament')}</label>
             <select
               className="select"
               defaultValue=""
@@ -655,7 +673,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               }}
             >
               <option value="" disabled>
-                Appliquer un filament à tous...
+                {tr('Appliquer un filament à tous...', 'Apply filament to all...')}
               </option>
               {project.filaments.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -666,7 +684,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
 
           <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4 }}>
-            Astuce : utilisez les flèches du clavier pour déplacer finement (±0.5 mm, Alt = ±0.1 mm, Shift = ±2 mm).
+            {tr(
+              'Astuce : utilisez les flèches du clavier pour déplacer finement (±0.5 mm, Alt = ±0.1 mm, Shift = ±2 mm).',
+              'Tip: use arrow keys for fine nudging (±0.5 mm, Alt = ±0.1 mm, Shift = ±2 mm).'
+            )}
           </p>
         </div>
       )}
@@ -674,19 +695,19 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       {selectedGraphic && (
         <div className="panel-section">
           <h3 className="panel-title">
-            Propriétés Graphiques
+            {tr('Propriétés Graphiques', 'Graphic Properties')}
             <div style={{ display: 'flex', gap: 4 }}>
               <button
                 className="btn btn-icon btn-sm"
                 onClick={store.duplicateSelected}
-                title="Dupliquer (Ctrl+D)"
+                title={tr('Dupliquer (Ctrl+D)', 'Duplicate (Ctrl+D)')}
               >
                 <Copy size={12} />
               </button>
               <button
                 className="btn btn-danger btn-icon btn-sm"
                 onClick={() => store.removeGraphic(selectedGraphic.id)}
-                title="Supprimer (Suppr)"
+                title={tr('Supprimer (Suppr)', 'Delete (Del)')}
               >
                 <Trash2 size={12} />
               </button>
@@ -698,7 +719,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
           {/* Couleur / Filament */}
           <div className="field">
-            <label>Couleur / Filament 3MF</label>
+            <label>{tr('Couleur / Filament 3MF', '3MF Color / Filament')}</label>
             <select
               className="select"
               value={selectedGraphic.filamentId}
@@ -760,7 +781,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           {selectedGraphic.type === 'text' && (
             <>
               <div className="field">
-                <label>Texte</label>
+                <label>{tr('Texte', 'Text')}</label>
                 <input
                   className="input"
                   value={selectedGraphic.text}
@@ -770,7 +791,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 />
               </div>
               <div className="field">
-                <label>Police vectorielle</label>
+                <label>{tr('Police vectorielle', 'Vector Font')}</label>
                 <select
                   className="select"
                   value={selectedGraphic.fontId}
@@ -780,14 +801,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 >
                   {FONT_LIST.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {f.name}
+                      {getFontLabel(f.id, f.name, locale)}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="field-grid">
                 <div className="field">
-                  <label>Hauteur (mm)</label>
+                  <label>{tr('Hauteur (mm)', 'Height (mm)')}</label>
                   <input
                     type="number"
                     step="0.2"
@@ -803,7 +824,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Espacement</label>
+                  <label>{tr('Espacement', 'Spacing')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -820,7 +841,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
               </div>
               <div className="field">
-                <label>Alignement</label>
+                <label>{tr('Alignement', 'Alignment')}</label>
                 <div style={{ display: 'flex', gap: 4 }}>
                   {(['left', 'center', 'right'] as const).map((al) => (
                     <button
@@ -829,7 +850,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       style={{ flex: 1 }}
                       onClick={() => store.updateGraphic(selectedGraphic.id, { align: al })}
                     >
-                      {al === 'left' ? 'Gauche' : al === 'center' ? 'Centre' : 'Droite'}
+                      {al === 'left'
+                        ? tr('Gauche', 'Left')
+                        : al === 'center'
+                          ? tr('Centre', 'Center')
+                          : tr('Droite', 'Right')}
                     </button>
                   ))}
                 </div>
@@ -840,11 +865,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           {selectedGraphic.type === 'box' && (
             <>
               <div className="field">
-                <label>Titre intégré (optionnel)</label>
+                <label>{tr('Titre intégré (optionnel)', 'Embedded Title (optional)')}</label>
                 <input
                   className="input"
                   value={selectedGraphic.title ?? ''}
-                  placeholder="ex: MASTER ARM"
+                  placeholder={tr('ex: MASTER ARM', 'e.g. MASTER ARM')}
                   onChange={(e) =>
                     store.updateGraphic(selectedGraphic.id, { title: e.target.value })
                   }
@@ -852,7 +877,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               </div>
               <div className="field-grid">
                 <div className="field">
-                  <label>Largeur (mm)</label>
+                  <label>{tr('Largeur (mm)', 'Width (mm)')}</label>
                   <input
                     type="number"
                     step="0.5"
@@ -867,7 +892,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Hauteur (mm)</label>
+                  <label>{tr('Hauteur (mm)', 'Height (mm)')}</label>
                   <input
                     type="number"
                     step="0.5"
@@ -882,7 +907,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Épaisseur trait</label>
+                  <label>{tr('Épaisseur trait', 'Stroke Width')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -898,7 +923,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Rayon coins</label>
+                  <label>{tr('Rayon coins', 'Corner Radius')}</label>
                   <input
                     type="number"
                     step="0.5"
@@ -922,7 +947,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     store.updateGraphic(selectedGraphic.id, { filled: e.target.checked })
                   }
                 />
-                Zone pleine (bandeau de couleur)
+                {tr('Zone pleine (bandeau de couleur)', 'Filled area (solid color band)')}
               </label>
             </>
           )}
@@ -955,7 +980,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Épaisseur (mm)</label>
+                  <label>{tr('Épaisseur (mm)', 'Thickness (mm)')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -972,7 +997,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
                 {selectedGraphic.type === 'arrow' && (
                   <div className="field">
-                    <label>Taille pointe</label>
+                    <label>{tr('Taille pointe', 'Head Size')}</label>
                     <input
                       type="number"
                       step="0.2"
@@ -998,7 +1023,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       store.updateGraphic(selectedGraphic.id, { dashed: e.target.checked })
                     }
                   />
-                  Trait pointillé
+                  {tr('Trait pointillé', 'Dashed line')}
                 </label>
               )}
               {selectedGraphic.type === 'arrow' && (
@@ -1010,7 +1035,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                       store.updateGraphic(selectedGraphic.id, { doubleHeaded: e.target.checked })
                     }
                   />
-                  Double flèche
+                  {tr('Double flèche', 'Double-headed arrow')}
                 </label>
               )}
             </>
@@ -1020,7 +1045,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             <>
               <div className="field-grid">
                 <div className="field">
-                  <label>Rayon (mm)</label>
+                  <label>{tr('Rayon (mm)', 'Radius (mm)')}</label>
                   <input
                     type="number"
                     step="0.5"
@@ -1033,7 +1058,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Long. traits</label>
+                  <label>{tr('Long. traits', 'Tick Length')}</label>
                   <input
                     type="number"
                     step="0.2"
@@ -1048,7 +1073,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Angle début (°)</label>
+                  <label>{tr('Angle début (°)', 'Start Angle (°)')}</label>
                   <input
                     type="number"
                     step="5"
@@ -1062,7 +1087,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Angle fin (°)</label>
+                  <label>{tr('Angle fin (°)', 'End Angle (°)')}</label>
                   <input
                     type="number"
                     step="5"
@@ -1076,7 +1101,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Nb repères</label>
+                  <label>{tr('Nb repères', 'Tick Count')}</label>
                   <input
                     type="number"
                     min="2"
@@ -1091,7 +1116,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Épaisseur</label>
+                  <label>{tr('Épaisseur', 'Thickness')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -1114,7 +1139,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     store.updateGraphic(selectedGraphic.id, { showArc: e.target.checked })
                   }
                 />
-                Afficher l’arc reliant les repères
+                {tr('Afficher l’arc reliant les repères', 'Show connecting arc')}
               </label>
             </>
           )}
@@ -1122,7 +1147,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           {selectedGraphic.type === 'icon' && (
             <>
               <div className="field">
-                <label>Symbole</label>
+                <label>{tr('Symbole', 'Symbol')}</label>
                 <select
                   className="select"
                   value={selectedGraphic.iconId}
@@ -1132,13 +1157,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 >
                   {COCKPIT_ICONS.map((ico) => (
                     <option key={ico.id} value={ico.id}>
-                      {ico.name}
+                      {getIconLabel(ico.id, ico.name, locale)}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="field">
-                <label>Taille (mm)</label>
+                <label>{tr('Taille (mm)', 'Size (mm)')}</label>
                 <input
                   type="number"
                   step="0.5"
@@ -1161,11 +1186,13 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       {selectedMagnet && (
         <div className="panel-section">
           <h3 className="panel-title">
-            Poche d’Aimant Sélectionnée
+            {selectedMagnet.throughHoles
+              ? tr('Trou Collerette Sélectionné', 'Selected Collar Hole')
+              : tr('Poche d’Aimant Sélectionnée', 'Selected Magnet Pocket')}
             <button
               className="btn btn-danger btn-icon btn-sm"
               onClick={() => store.removeMagnet(selectedMagnet.id)}
-              title="Supprimer cet aimant"
+              title={tr('Supprimer', 'Delete')}
             >
               <Trash2 size={12} />
             </button>
@@ -1173,7 +1200,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
           <div className="field-grid">
             <div className="field">
-              <label>Centre X (mm)</label>
+              <label>{tr('Centre X (mm)', 'Center X (mm)')}</label>
               <input
                 type="number"
                 step="0.5"
@@ -1185,7 +1212,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               />
             </div>
             <div className="field">
-              <label>Centre Y (mm)</label>
+              <label>{tr('Centre Y (mm)', 'Center Y (mm)')}</label>
               <input
                 type="number"
                 step="0.5"
@@ -1196,32 +1223,36 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 }
               />
             </div>
-            <div className="field">
-              <label>Diamètre (mm)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="2"
-                className="input"
-                value={selectedMagnet.diameter}
-                onChange={(e) =>
-                  store.updateMagnet(selectedMagnet.id, { diameter: Number(e.target.value) })
-                }
-              />
-            </div>
-            <div className="field">
-              <label>Épaisseur (mm)</label>
-              <input
-                type="number"
-                step="0.1"
-                min="0.2"
-                className="input"
-                value={selectedMagnet.depth}
-                onChange={(e) =>
-                  store.updateMagnet(selectedMagnet.id, { depth: Number(e.target.value) })
-                }
-              />
-            </div>
+            {!selectedMagnet.throughHoles && (
+              <>
+                <div className="field">
+                  <label>{tr('Diamètre (mm)', 'Diameter (mm)')}</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="2"
+                    className="input"
+                    value={selectedMagnet.diameter}
+                    onChange={(e) =>
+                      store.updateMagnet(selectedMagnet.id, { diameter: Number(e.target.value) })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label>{tr('Épaisseur (mm)', 'Thickness (mm)')}</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.2"
+                    className="input"
+                    value={selectedMagnet.depth}
+                    onChange={(e) =>
+                      store.updateMagnet(selectedMagnet.id, { depth: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <label className="checkbox-row" style={{ marginTop: 8 }}>
@@ -1231,23 +1262,23 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               onChange={(e) =>
                 store.updateMagnet(selectedMagnet.id, {
                   throughHoles: e.target.checked,
-                  counterboreDiameter: selectedMagnet.counterboreDiameter ?? 9.0,
+                  counterboreDiameter: selectedMagnet.counterboreDiameter ?? 9.5,
                 })
               }
             />
-            <span>Trou traversant (sans aimant)</span>
+            <span>{tr('Trou traversant (sans aimant)', 'Through-hole (no magnet)')}</span>
           </label>
 
           {selectedMagnet.throughHoles ? (
             <div className="field" style={{ marginTop: 6 }}>
-              <label>Ø Trou collerette (mm)</label>
+              <label>{tr('Ø Trou collerette (mm)', 'Collar Hole Ø (mm)')}</label>
               <input
                 type="number"
                 step="0.1"
                 min="4"
                 max="14"
                 className="input"
-                value={selectedMagnet.counterboreDiameter ?? 9.0}
+                value={selectedMagnet.counterboreDiameter ?? 9.5}
                 onChange={(e) =>
                   store.updateMagnet(selectedMagnet.id, {
                     counterboreDiameter: Number(e.target.value),
@@ -1264,7 +1295,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   onChange={(e) =>
                     store.updateMagnet(selectedMagnet.id, {
                       counterboreEnabled: e.target.checked,
-                      counterboreDiameter: selectedMagnet.counterboreDiameter ?? 9.0,
+                      counterboreDiameter: selectedMagnet.counterboreDiameter ?? 9.5,
                       counterboreDepth: selectedMagnet.counterboreDepth ?? 1.4,
                       magnetSeatDepth: selectedMagnet.magnetSeatDepth ?? selectedMagnet.depth,
                       magnetRecessDepth: selectedMagnet.magnetRecessDepth ?? 0.3,
@@ -1272,20 +1303,20 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     })
                   }
                 />
-                <span>Lamage + coupelle aimant</span>
+                <span>{tr('Lamage + coupelle aimant', 'Counterbore + magnet cup')}</span>
               </label>
 
               {selectedMagnet.counterboreEnabled && (
                 <div className="field-grid" style={{ marginTop: 6 }}>
                   <div className="field">
-                    <label>Ø Lamage (mm)</label>
+                    <label>{tr('Ø Lamage (mm)', 'Counterbore Ø (mm)')}</label>
                     <input
                       type="number"
                       step="0.1"
                       min="4"
                       max="14"
                       className="input"
-                      value={selectedMagnet.counterboreDiameter ?? 9.0}
+                      value={selectedMagnet.counterboreDiameter ?? 9.5}
                       onChange={(e) =>
                         store.updateMagnet(selectedMagnet.id, {
                           counterboreDiameter: Number(e.target.value),
@@ -1294,7 +1325,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     />
                   </div>
                   <div className="field">
-                    <label>Prof. Lamage (mm)</label>
+                    <label>{tr('Prof. Lamage (mm)', 'Counterbore Depth (mm)')}</label>
                     <input
                       type="number"
                       step="0.05"
@@ -1310,7 +1341,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     />
                   </div>
                   <div className="field">
-                    <label>Appui aimant (mm)</label>
+                    <label>{tr('Appui aimant (mm)', 'Magnet Seat (mm)')}</label>
                     <input
                       type="number"
                       step="0.05"
@@ -1326,7 +1357,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     />
                   </div>
                   <div className="field">
-                    <label>Rebord centrage (mm)</label>
+                    <label>{tr('Rebord centrage (mm)', 'Centering Lip (mm)')}</label>
                     <input
                       type="number"
                       step="0.05"
@@ -1342,7 +1373,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                     />
                   </div>
                   <div className="field" style={{ gridColumn: '1 / -1' }}>
-                    <label>Paroi coupelle (mm)</label>
+                    <label>{tr('Paroi coupelle (mm)', 'Cup Wall (mm)')}</label>
                     <input
                       type="number"
                       step="0.1"
@@ -1371,8 +1402,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                   <CheckCircle2 size={15} />
                   <span>
                     {selectedMagnet.throughHoles
-                      ? `Trou traversant Ø ${(selectedMagnet.counterboreDiameter ?? 9.0).toFixed(1)} mm OK, aucune collision.`
-                      : `Paroi restante OK (${diag.remainingWall} mm), aucune collision.`}
+                      ? tr(
+                          `Trou traversant Ø ${(selectedMagnet.counterboreDiameter ?? 9.5).toFixed(1)} mm OK, aucune collision.`,
+                          `Through-hole Ø ${(selectedMagnet.counterboreDiameter ?? 9.5).toFixed(1)} mm OK, no collision.`
+                        )
+                      : tr(
+                          `Paroi restante OK (${diag.remainingWall} mm), aucune collision.`,
+                          `Remaining wall OK (${diag.remainingWall} mm), no collision.`
+                        )}
                   </span>
                 </div>
               );
@@ -1385,7 +1422,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <AlertTriangle size={15} />
                 <div>
                   {diag.messages.map((m, i) => (
-                    <div key={i}>{m}</div>
+                    <div key={i}>{translateMagnetDiagnosticMessage(m, locale)}</div>
                   ))}
                 </div>
               </div>
@@ -1396,10 +1433,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
       {!selectedModule && !selectedGraphic && !isMultiGraphics && !selectedMagnet && (
         <div className="panel-section">
-          <h3 className="panel-title">Inspecteur</h3>
+          <h3 className="panel-title">{tr('Inspecteur', 'Inspector')}</h3>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-            Cliquez sur un module, un texte, un cadre ou un aimant dans la vue 2D pour modifier
-            ses propriétés précises au dixième de millimètre.
+            {tr(
+              'Cliquez sur un module, un texte, un cadre ou un aimant dans la vue 2D pour modifier ses propriétés précises au dixième de millimètre.',
+              'Click a module, text, box or magnet in the 2D view to edit its exact properties down to 0.1 mm.'
+            )}
           </p>
         </div>
       )}
@@ -1407,12 +1446,12 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
       {/* Palette de filaments (pour 3MF multi-couleurs) */}
       <div className="panel-section">
         <h3 className="panel-title">
-          Filaments (3MF Multi-Couleurs)
+          {tr('Filaments (3MF Multi-Couleurs)', 'Filaments (Multi-Color 3MF)')}
           <button
             className="btn btn-sm"
             onClick={() => store.addFilament(`Filament ${project.filaments.length + 1}`, '#22c55e')}
           >
-            <Plus size={12} /> Ajouter
+            <Plus size={12} /> {tr('Ajouter', 'Add')}
           </button>
         </h3>
 
@@ -1425,7 +1464,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 className="color-swatch"
                 value={f.color}
                 onChange={(e) => store.updateFilament(f.id, { color: e.target.value })}
-                title="Changer la couleur du filament"
+                title={tr('Changer la couleur du filament', 'Change filament color')}
               />
               <input
                 className="input"
@@ -1434,14 +1473,14 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 onChange={(e) => store.updateFilament(f.id, { name: e.target.value })}
               />
               {isBase ? (
-                <span className="badge" title="Filament de la plaque principale">
-                  Plaque
+                <span className="badge" title={tr('Filament de la plaque principale', 'Main plate filament')}>
+                  {tr('Plaque', 'Base')}
                 </span>
               ) : (
                 <button
                   className="btn btn-icon btn-sm"
                   onClick={() => store.removeFilament(f.id)}
-                  title="Supprimer ce filament"
+                  title={tr('Supprimer ce filament', 'Remove filament')}
                 >
                   <Trash2 size={11} />
                 </button>
@@ -1453,31 +1492,51 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
       {/* Diagnostic global d'imprimabilité 3D */}
       <div className="panel-section">
-        <h3 className="panel-title">Contrôle Impression 3D</h3>
+        <h3 className="panel-title">{tr('Contrôle Impression 3D', '3D Printability Check')}</h3>
         {errorDiags.length > 0 ? (
           <div className="alert alert-error">
             <AlertTriangle size={16} />
             <div>
-              <strong>{errorDiags.length} problème(s) détecté(s) sur les aimants :</strong>
+              <strong>
+                {tr(
+                  `${errorDiags.length} problème(s) détecté(s) sur les aimants :`,
+                  `${errorDiags.length} issue(s) detected on magnets:`
+                )}
+              </strong>
               <br />
-              Vérifiez l’onglet Aimants (les zones rouges signalent une collision ou un percement).
+              {tr(
+                'Vérifiez l’onglet Aimants (les zones rouges signalent une collision ou un percement).',
+                'Check the Magnets tab (red areas indicate a collision or breakthrough).'
+              )}
             </div>
           </div>
         ) : warnDiags.length > 0 ? (
           <div className="alert alert-warning">
             <AlertTriangle size={16} />
             <div>
-              <strong>{warnDiags.length} avertissement(s) de paroi fine</strong> sur les aimants.
+              <strong>
+                {tr(
+                  `${warnDiags.length} avertissement(s) de paroi fine`,
+                  `${warnDiags.length} thin-wall warning(s)`
+                )}
+              </strong>{' '}
+              {tr('sur les aimants.', 'on magnets.')}
             </div>
           </div>
         ) : (
           <div className="alert alert-success">
             <CheckCircle2 size={16} />
             <div>
-              Géométrie saine : {project.modules.length} module(s),{' '}
+              {tr('Géométrie saine :', 'Healthy geometry:')} {project.modules.length} module(s),{' '}
               {project.magnetDefaults.throughHoles
-                ? `${project.magnets.length} trou(s) collerette Ø ${project.magnetDefaults.counterboreDiameter ?? 9.0} mm (sans aimants)`
-                : `${project.magnets.length} aimant(s) Ø ${project.magnetDefaults.diameter}×${project.magnetDefaults.depth} mm`}
+                ? tr(
+                    `${project.magnets.length} trou(s) collerette Ø ${project.magnetDefaults.counterboreDiameter ?? 9.5} mm (sans aimants)`,
+                    `${project.magnets.length} collar hole(s) Ø ${project.magnetDefaults.counterboreDiameter ?? 9.5} mm (no magnets)`
+                  )
+                : tr(
+                    `${project.magnets.length} aimant(s) Ø ${project.magnetDefaults.diameter}×${project.magnetDefaults.depth} mm`,
+                    `${project.magnets.length} magnet(s) Ø ${project.magnetDefaults.diameter}×${project.magnetDefaults.depth} mm`
+                  )}
               .
             </div>
           </div>
@@ -1485,16 +1544,17 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
         <div style={{ fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.55 }}>
           <div>
-            Format : <strong>{project.plate.width} × {project.plate.height} × {project.plate.thickness} mm</strong>
+            {tr('Format :', 'Size:')}{' '}
+            <strong>{project.plate.width} × {project.plate.height} × {project.plate.thickness} mm</strong>
           </div>
           <div>
-            Mode 3D :{' '}
+            {tr('Mode 3D :', '3D Mode:')}{' '}
             <strong>
               {project.plate.markingMode === 'inlay'
-                ? 'Incrustation multi-couleurs'
+                ? tr('Incrustation multi-couleurs', 'Multi-color flush inlay')
                 : project.plate.markingMode === 'deboss'
-                  ? 'Gravure en creux'
-                  : 'Texte en relief'}
+                  ? tr('Gravure en creux', 'Recessed engraving')
+                  : tr('Texte en relief', 'Raised relief')}
             </strong>{' '}
             ({project.plate.markingDepth} mm)
           </div>

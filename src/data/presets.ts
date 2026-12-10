@@ -103,7 +103,7 @@ export const DEFAULT_FILAMENTS: Filament[] = [
 
 /**
  * Aimants Ø 3 mm × 1 mm + lamage collerette Switchology avec coupelle centrale porte-aimant :
- * - Lamage extérieur Ø 9.0 × 1.4 mm pour avaler la couronne de vis du panel
+ * - Lamage extérieur Ø 9.5 × 1.4 mm pour avaler la couronne de vis du panel
  * - Coupelle centrale (appui aimant à 1.0 mm du dos + rebord de centrage 0.3 mm, paroi 1.4 mm → Ø ext 6.0 mm)
  *   pour que l'aimant Ø 3×1 mm affleure au dos (z = 0) et rentre au contact de la tête de vis
  */
@@ -117,7 +117,7 @@ export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
   depthClearance: 0.2,
   edgeOffset: 4.5,
   counterboreEnabled: true,
-  counterboreDiameter: 9.0,
+  counterboreDiameter: 9.5,
   counterboreDepth: 1.4,
   magnetSeatDepth: 1.0,
   magnetRecessDepth: 0.3,

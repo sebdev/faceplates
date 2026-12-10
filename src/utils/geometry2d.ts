@@ -424,7 +424,7 @@ export function getMagnetPocketPolygon(magnet: MagnetPocket): Pt2[] {
  */
 export function getMagnetCounterborePolygon(magnet: MagnetPocket): Pt2[] | null {
   if (!magnet.counterboreEnabled && !magnet.throughHoles) return null;
-  const dia = magnet.counterboreDiameter ?? 9.0;
+  const dia = magnet.counterboreDiameter ?? 9.5;
   if (dia <= 0.5) return null;
   return circlePolygon(magnet.x, magnet.y, dia / 2, 40);
 }
@@ -448,7 +448,7 @@ export function getMagnetCupOuterDiameter(magnet: {
   throughHoles?: boolean;
 }): number | null {
   if (!magnet.counterboreEnabled || magnet.throughHoles) return null;
-  const cbDia = magnet.counterboreDiameter ?? 9.0;
+  const cbDia = magnet.counterboreDiameter ?? 9.5;
   const wall = Math.max(0.4, magnet.magnetCupWall ?? MAGNET_CUP_WALL);
   const innerSpan =
     magnet.shape === 'circle'
@@ -487,7 +487,7 @@ export function getPerimeterCounterbores(project: FaceplateProject): PerimeterCo
   if (!plate.gridEnabled || (!magnetDefaults.counterboreEnabled && !isThrough)) return [];
   if (magnetDefaults.perimeterCounterbores === false) return [];
 
-  const diameter = magnetDefaults.counterboreDiameter ?? 9.0;
+  const diameter = magnetDefaults.counterboreDiameter ?? 9.5;
   const depth = isThrough ? plate.thickness + 2 : Math.max(0.1, magnetDefaults.counterboreDepth ?? 1.4);
   if (diameter <= 0.5) return [];
 
@@ -984,7 +984,7 @@ export function analyzeMagnets(project: FaceplateProject): MagnetDiagnostic[] {
         : Math.hypot(mag.width + mag.xyClearance, mag.height + mag.xyClearance) / 2;
     const magRadius =
       mag.counterboreEnabled || isThrough
-        ? Math.max(innerRadius, (mag.counterboreDiameter ?? 9.0) / 2)
+        ? Math.max(innerRadius, (mag.counterboreDiameter ?? 9.5) / 2)
         : innerRadius;
 
     if (!isThrough) {

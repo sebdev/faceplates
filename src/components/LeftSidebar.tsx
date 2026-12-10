@@ -14,6 +14,7 @@ import {
 import { COCKPIT_ICONS } from '../data/icons';
 import { MODULE_CATALOG } from '../data/modules';
 import { PLATE_PRESETS } from '../data/presets';
+import { getIconLabel, getModuleText, getPresetLabel, useI18n } from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab, GraphicElement } from '../types/project';
 import {
@@ -37,6 +38,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   activeModuleTool,
   onSelectModuleTool,
 }) => {
+  const { locale, tr } = useI18n();
   const { project } = store;
   const { plate, magnetDefaults } = project;
   const [moduleFilter, setModuleFilter] = useState<string>('all');
@@ -137,13 +139,13 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       <aside className="sidebar-left">
         <div className="panel-section">
           <h3 className="panel-title">
-            <span>Boîtier & Dimensions (mm)</span>
+            <span>{tr('Boîtier & Dimensions (mm)', 'Enclosure & Dimensions (mm)')}</span>
             <span className="badge">
-              {plate.height > plate.width ? 'Portrait' : 'Paysage'}
+              {plate.height > plate.width ? tr('Portrait', 'Portrait') : tr('Paysage', 'Landscape')}
             </span>
           </h3>
           <div className="field">
-            <label>Préréglage de boîtier</label>
+            <label>{tr('Préréglage de boîtier', 'Enclosure Preset')}</label>
             <select
               className="select"
               value={plate.presetId}
@@ -151,7 +153,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             >
               {PLATE_PRESETS.map((pr) => (
                 <option key={pr.id} value={pr.id}>
-                  {pr.name}
+                  {getPresetLabel(pr.id, pr.name, locale)}
                 </option>
               ))}
             </select>
@@ -161,15 +163,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             className="btn btn-full"
             style={{ marginBottom: 10 }}
             onClick={store.rotatePlate90}
-            title="Basculer la plaque à 90° entre orientation Paysage et Portrait (grille, modules et aimants inclus)"
+            title={tr(
+              'Basculer la plaque à 90° entre orientation Paysage et Portrait (grille, modules et aimants inclus)',
+              'Rotate plate 90° between Landscape and Portrait (including grid, modules and magnets)'
+            )}
           >
             <RotateCw size={13} />
-            Pivoter la plaque à 90° ({plate.width}×{plate.height} → {plate.height}×{plate.width})
+            {tr('Pivoter la plaque à 90°', 'Rotate plate 90°')} ({plate.width}×{plate.height} → {plate.height}×{plate.width})
           </button>
 
           <div className="field-grid">
             <div className="field">
-              <label>Largeur (mm)</label>
+              <label>{tr('Largeur (mm)', 'Width (mm)')}</label>
               <NumberInput
                 step={0.5}
                 min={30}
@@ -179,7 +184,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               />
             </div>
             <div className="field">
-              <label>Hauteur (mm)</label>
+              <label>{tr('Hauteur (mm)', 'Height (mm)')}</label>
               <NumberInput
                 step={0.5}
                 min={30}
@@ -189,7 +194,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               />
             </div>
             <div className="field">
-              <label>Épaisseur (mm)</label>
+              <label>{tr('Épaisseur (mm)', 'Thickness (mm)')}</label>
               <NumberInput
                 step={0.1}
                 min={1}
@@ -199,7 +204,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               />
             </div>
             <div className="field">
-              <label>Coins arrondis</label>
+              <label>{tr('Coins arrondis', 'Corner Radius')}</label>
               <NumberInput
                 step={0.5}
                 min={0}
@@ -216,13 +221,13 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               checked={plate.gridEnabled}
               onChange={(e) => store.updatePlate({ gridEnabled: e.target.checked })}
             />
-            Activer la grille modulaire Switchology
+            {tr('Activer la grille modulaire Switchology', 'Enable Switchology modular grid')}
           </label>
 
           {plate.gridEnabled && (
             <div className="field-grid" style={{ marginTop: 6 }}>
               <div className="field">
-                <label>Colonnes</label>
+                <label>{tr('Colonnes', 'Columns')}</label>
                 <NumberInput
                   step={1}
                   min={1}
@@ -232,7 +237,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 />
               </div>
               <div className="field">
-                <label>Lignes</label>
+                <label>{tr('Lignes', 'Rows')}</label>
                 <NumberInput
                   step={1}
                   min={1}
@@ -242,7 +247,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 />
               </div>
               <div className="field">
-                <label>Pas X (mm)</label>
+                <label>{tr('Pas X (mm)', 'Pitch X (mm)')}</label>
                 <NumberInput
                   step={0.1}
                   min={15}
@@ -252,7 +257,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 />
               </div>
               <div className="field">
-                <label>Pas Y (mm)</label>
+                <label>{tr('Pas Y (mm)', 'Pitch Y (mm)')}</label>
                 <NumberInput
                   step={0.1}
                   min={15}
@@ -266,7 +271,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
           <div className="field" style={{ marginTop: 8 }}>
             <label>
-              Tolérance découpes 3D (mm)
+              {tr('Tolérance découpes 3D (mm)', '3D Cutout Tolerance (mm)')}
               <span className="badge">+{plate.printTolerance} mm</span>
             </label>
             <input
@@ -282,18 +287,26 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
         <div className="panel-section" style={{ flex: 1 }}>
           <h3 className="panel-title">
-            <span>Catalogue de Modules</span>
+            <span>{tr('Catalogue de Modules', 'Module Catalog')}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span className="badge">{project.modules.length} posés</span>
+              <span className="badge">
+                {project.modules.length} {tr('posés', 'placed')}
+              </span>
               <button
                 className="btn btn-danger btn-sm"
                 style={{ padding: '2px 7px', fontSize: 11 }}
                 disabled={project.modules.length === 0}
-                title="Retirer tous les modules posés sur la plaque (annulable avec Ctrl+Z)"
+                title={tr(
+                  'Retirer tous les modules posés sur la plaque (annulable avec Ctrl+Z)',
+                  'Remove all modules from the plate (undoable with Ctrl+Z)'
+                )}
                 onClick={() => {
                   if (
                     window.confirm(
-                      `Retirer les ${project.modules.length} module(s) de la plaque ?`
+                      tr(
+                        `Retirer les ${project.modules.length} module(s) de la plaque ?`,
+                        `Remove all ${project.modules.length} module(s) from the plate?`
+                      )
                     )
                   ) {
                     store.clearModules();
@@ -301,18 +314,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 }}
               >
                 <Trash2 size={11} />
-                Vider
+                {tr('Vider', 'Clear')}
               </button>
             </div>
           </h3>
 
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 10 }}>
             {[
-              ['all', 'Tous'],
+              ['all', tr('Tous', 'All')],
               ['toggle', 'Toggles'],
-              ['button', 'Boutons'],
-              ['rotary', 'Rotatifs'],
-              ['analog', 'Axes / Leviers'],
+              ['button', tr('Boutons', 'Buttons')],
+              ['rotary', tr('Rotatifs', 'Rotaries')],
+              ['analog', tr('Axes / Leviers', 'Axes / Levers')],
               ['custom', 'Custom'],
             ].map(([cat, label]) => (
               <button
@@ -329,6 +342,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             {filtered.map((m) => {
               const isMulti = m.colSpan > 1 || m.rowSpan > 1;
               const slotCount = m.colSpan * m.rowSpan;
+              const mText = getModuleText(m.id, m, locale);
               return (
                 <div
                   key={m.id}
@@ -342,7 +356,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <div className="module-card-title" style={{ gap: 4 }}>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {m.name}
+                        {mText.name}
                       </span>
                       <span
                         className="badge"
@@ -356,14 +370,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                               }
                             : { flexShrink: 0 }
                         }
-                        title={`${slotCount} emplacement${slotCount > 1 ? 's' : ''} (${m.colSpan}×${m.rowSpan})`}
+                        title={tr(
+                          `${slotCount} emplacement${slotCount > 1 ? 's' : ''} (${m.colSpan}×${m.rowSpan})`,
+                          `${slotCount} slot${slotCount > 1 ? 's' : ''} (${m.colSpan}×${m.rowSpan})`
+                        )}
                       >
                         {m.colSpan}×{m.rowSpan}
                       </span>
                       <button
                         className="btn btn-sm"
                         style={{ padding: '2px 5px', fontSize: 10.5, flexShrink: 0 }}
-                        title="Ajouter en placement libre au centre"
+                        title={tr('Ajouter en placement libre au centre', 'Add free-positioned at center')}
                         onClick={(e) => {
                           e.stopPropagation();
                           store.addFreeModule(m.id);
@@ -372,7 +389,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         <Plus size={11} />
                       </button>
                     </div>
-                    <span className="module-card-desc">{m.description}</span>
+                    <span className="module-card-desc">{mText.description}</span>
                   </div>
                 </div>
               );
@@ -387,37 +404,37 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     return (
       <aside className="sidebar-left">
         <div className="panel-section">
-          <h3 className="panel-title">Ajouter un Élément</h3>
+          <h3 className="panel-title">{tr('Ajouter un Élément', 'Add Element')}</h3>
           <div className="tool-grid">
             <button className="tool-tile" onClick={() => addToolGraphic('text')}>
               <Type size={18} color="#38bdf8" />
-              Texte / Label
+              {tr('Texte / Label', 'Text / Label')}
             </button>
             <button className="tool-tile" onClick={() => addToolGraphic('box')}>
               <Square size={18} color="#f59e0b" />
-              Cadre Cockpit
+              {tr('Cadre Cockpit', 'Cockpit Box')}
             </button>
             <button className="tool-tile" onClick={() => addToolGraphic('line')}>
               <Minus size={18} color="#e2e8f0" />
-              Ligne / Trait
+              {tr('Ligne / Trait', 'Line / Rule')}
             </button>
             <button className="tool-tile" onClick={() => addToolGraphic('arrow')}>
               <ArrowRight size={18} color="#e2e8f0" />
-              Flèche
+              {tr('Flèche', 'Arrow')}
             </button>
             <button className="tool-tile" onClick={() => addToolGraphic('radial')}>
               <Compass size={18} color="#38bdf8" />
-              Graduation
+              {tr('Graduation', 'Radial Ticks')}
             </button>
             <button className="tool-tile" onClick={() => addToolGraphic('icon')}>
               <Shield size={18} color="#f59e0b" />
-              Icône Cockpit
+              {tr('Icône Cockpit', 'Cockpit Icon')}
             </button>
           </div>
         </div>
 
         <div className="panel-section">
-          <h3 className="panel-title">Icônes Rapides</h3>
+          <h3 className="panel-title">{tr('Icônes Rapides', 'Quick Icons')}</h3>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
             {COCKPIT_ICONS.map((ico) => (
               <button
@@ -435,7 +452,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   } as Omit<GraphicElement, 'id'>)
                 }
               >
-                {ico.name}
+                {getIconLabel(ico.id, ico.name, locale)}
               </button>
             ))}
           </div>
@@ -443,7 +460,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
         <div className="panel-section" style={{ flex: 1 }}>
           <h3 className="panel-title">
-            Éléments ({project.graphics.length})
+            {tr('Éléments', 'Elements')} ({project.graphics.length})
           </h3>
           <div className="module-list">
             {project.graphics.map((g) => {
@@ -453,14 +470,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 g.type === 'text'
                   ? `T: ${g.text}`
                   : g.type === 'box'
-                    ? `Cadre: ${g.title || `${g.width}×${g.height}`}`
+                    ? `${tr('Cadre', 'Box')}: ${g.title || `${g.width}×${g.height}`}`
                     : g.type === 'radial'
-                      ? `Graduations (${g.steps})`
+                      ? `${tr('Graduations', 'Radial')} (${g.steps})`
                       : g.type === 'icon'
-                        ? `Icône: ${g.iconId}`
+                        ? `${tr('Icône', 'Icon')}: ${g.iconId}`
                         : g.type === 'arrow'
-                          ? 'Flèche'
-                          : 'Ligne';
+                          ? tr('Flèche', 'Arrow')
+                          : tr('Ligne', 'Line');
               return (
                 <button
                   key={g.id}
@@ -500,17 +517,19 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
   if (activeTab === 'magnets') {
     const isThrough = !!magnetDefaults.throughHoles;
-    const cbDia = magnetDefaults.counterboreDiameter ?? 9.0;
+    const cbDia = magnetDefaults.counterboreDiameter ?? 9.5;
     const perimCount = getPerimeterCounterbores(project).length;
 
     return (
       <aside className="sidebar-left">
         <div className="panel-section">
           <h3 className="panel-title">
-            {isThrough ? 'Trous Collerettes (Sans Aimants)' : 'Format des Aimants (Dos)'}
+            {isThrough
+              ? tr('Trous Collerettes (Sans Aimants)', 'Collar Holes (No Magnets)')
+              : tr('Format des Aimants (Dos)', 'Magnet Format (Back)')}
             <span className="badge">
               {isThrough
-                ? `Trous Ø ${cbDia} mm`
+                ? `${tr('Trous', 'Holes')} Ø ${cbDia} mm`
                 : `Ø ${magnetDefaults.diameter}×${magnetDefaults.depth} mm`}
             </span>
           </h3>
@@ -523,19 +542,24 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 store.updateMagnetDefaults(
                   {
                     throughHoles: e.target.checked,
-                    counterboreDiameter: magnetDefaults.counterboreDiameter ?? 9.0,
+                    counterboreDiameter: magnetDefaults.counterboreDiameter ?? 9.5,
                   },
                   true
                 )
               }
             />
-            <span>Trouer complètement la plaque (sans aimants)</span>
+            <span>
+              {tr(
+                'Trouer complètement la plaque (sans aimants)',
+                'Drill through-holes in plate (no magnets)'
+              )}
+            </span>
           </label>
 
           {isThrough ? (
             <>
               <div className="field">
-                <label>Ø Trous collerettes (mm)</label>
+                <label>{tr('Ø Trous collerettes (mm)', 'Collar Hole Ø (mm)')}</label>
                 <NumberInput
                   step={0.1}
                   min={4}
@@ -557,18 +581,26 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       )
                     }
                   />
-                  <span>Bords & coins (demi/quarts de collerettes)</span>
+                  <span>
+                    {tr(
+                      'Bords & coins (demi/quarts de collerettes)',
+                      'Edges & corners (half/quarter collars)'
+                    )}
+                  </span>
                 </label>
               )}
 
               <div className="alert alert-info" style={{ marginTop: 10, marginBottom: 0 }}>
                 <div>
-                  Trous traversants : <strong>Ø {cbDia.toFixed(1)} mm</strong> (
-                  <strong>{project.magnets.length}</strong> internes
-                  {perimCount > 0 ? ` + ${perimCount} bords/coins` : ''}).
+                  {tr('Trous traversants :', 'Through-holes:')}{' '}
+                  <strong>Ø {cbDia.toFixed(1)} mm</strong> (
+                  <strong>{project.magnets.length}</strong> {tr('internes', 'inner')}
+                  {perimCount > 0 ? ` + ${perimCount} ${tr('bords/coins', 'edges/corners')}` : ''}).
                   <br />
-                  Aucun aimant nécessaire : la plaque s’emboîte directement sur les collerettes de vis
-                  (idéal à l’horizontale, même sur plaque fine).
+                  {tr(
+                    'Aucun aimant nécessaire : la plaque s’emboîte directement sur les collerettes de vis (idéal à l’horizontale, même sur plaque fine).',
+                    'No magnets needed: the faceplate drops directly onto the screw collars (ideal for horizontal setups, even on thin plates).'
+                  )}
                 </div>
               </div>
             </>
@@ -576,7 +608,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <>
               <div className="field-grid">
                 <div className="field">
-                  <label>Diamètre (mm)</label>
+                  <label>{tr('Diamètre (mm)', 'Diameter (mm)')}</label>
                   <NumberInput
                     step={0.1}
                     min={2}
@@ -586,7 +618,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   />
                 </div>
                 <div className="field">
-                  <label>Épaisseur (mm)</label>
+                  <label>{tr('Épaisseur (mm)', 'Thickness (mm)')}</label>
                   <NumberInput
                     step={0.1}
                     min={0.2}
@@ -599,7 +631,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
               <div className="field-grid" style={{ marginTop: 6 }}>
                 <div className="field">
-                  <label>Jeu XY (+mm)</label>
+                  <label>{tr('Jeu XY (+mm)', 'XY Clearance (+mm)')}</label>
                   <NumberInput
                     step={0.05}
                     min={0}
@@ -610,7 +642,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
                 {!magnetDefaults.counterboreEnabled && (
                   <div className="field">
-                    <label>Jeu Prof. (+mm)</label>
+                    <label>{tr('Jeu Prof. (+mm)', 'Depth Clear. (+mm)')}</label>
                     <NumberInput
                       step={0.05}
                       min={0}
@@ -637,7 +669,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       store.updateMagnetDefaults(
                         {
                           counterboreEnabled: e.target.checked,
-                          counterboreDiameter: magnetDefaults.counterboreDiameter ?? 9.0,
+                          counterboreDiameter: magnetDefaults.counterboreDiameter ?? 9.5,
                           counterboreDepth: magnetDefaults.counterboreDepth ?? 1.4,
                           magnetSeatDepth: magnetDefaults.magnetSeatDepth ?? 1.0,
                           magnetRecessDepth: magnetDefaults.magnetRecessDepth ?? 0.3,
@@ -647,7 +679,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       )
                     }
                   />
-                  <span>Lamage collerette + coupelle aimant</span>
+                  <span>
+                    {tr(
+                      'Lamage collerette + coupelle aimant',
+                      'Collar counterbore + magnet cup'
+                    )}
+                  </span>
                 </label>
 
                 {magnetDefaults.counterboreEnabled && (
@@ -664,12 +701,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             )
                           }
                         />
-                        <span>Bords & coins (demi/quarts de collerettes, sans aimant)</span>
+                        <span>
+                          {tr(
+                            'Bords & coins (demi/quarts de collerettes, sans aimant)',
+                            'Edges & corners (half/quarter collars, no magnet)'
+                          )}
+                        </span>
                       </label>
                     )}
                     <div className="field-grid">
                       <div className="field">
-                        <label>Ø Lamage (mm)</label>
+                        <label>{tr('Ø Lamage (mm)', 'Counterbore Ø (mm)')}</label>
                         <NumberInput
                           step={0.1}
                           min={4}
@@ -681,7 +723,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         />
                       </div>
                       <div className="field">
-                        <label>Prof. Lamage (mm)</label>
+                        <label>{tr('Prof. Lamage (mm)', 'Counterbore Depth (mm)')}</label>
                         <NumberInput
                           step={0.05}
                           min={0.2}
@@ -693,7 +735,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         />
                       </div>
                       <div className="field">
-                        <label>Appui aimant (mm)</label>
+                        <label>{tr('Appui aimant (mm)', 'Magnet Seat (mm)')}</label>
                         <NumberInput
                           step={0.05}
                           min={0.2}
@@ -705,7 +747,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         />
                       </div>
                       <div className="field">
-                        <label>Rebord centrage (mm)</label>
+                        <label>{tr('Rebord centrage (mm)', 'Centering Lip (mm)')}</label>
                         <NumberInput
                           step={0.05}
                           min={0}
@@ -717,7 +759,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         />
                       </div>
                       <div className="field" style={{ gridColumn: '1 / -1' }}>
-                        <label>Paroi coupelle vers l’extérieur (mm)</label>
+                        <label>
+                          {tr(
+                            'Paroi coupelle vers l’extérieur (mm)',
+                            'Outer Cup Wall Thickness (mm)'
+                          )}
+                        </label>
                         <NumberInput
                           step={0.1}
                           min={0.4}
@@ -748,48 +795,57 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     const wallCenter = Number((plate.thickness - depths.seatDepth).toFixed(2));
                     return (
                       <div>
-                        Lamage :{' '}
+                        {tr('Lamage :', 'Counterbore:')}{' '}
                         <strong>
                           Ø {cbDia.toFixed(1)} × {depths.counterboreDepth.toFixed(2)} mm
                         </strong>
                         {perimCount > 0 && (
                           <>
                             {' '}
-                            (+ <strong>{perimCount}</strong> bords/coins)
+                            (+ <strong>{perimCount}</strong> {tr('bords/coins', 'edges/corners')})
                           </>
                         )}
                         <br />
-                        Coupelle :{' '}
+                        {tr('Coupelle :', 'Cup:')}{' '}
                         <strong>
                           {innerLabel}
-                          {cupOuter ? ` (ext. Ø ${cupOuter.toFixed(1)})` : ''}
+                          {cupOuter ? ` (${tr('ext.', 'OD')} Ø ${cupOuter.toFixed(1)})` : ''}
                         </strong>{' '}
-                        — appui à <strong>{depths.seatDepth.toFixed(2)} mm</strong>, rebord{' '}
+                        — {tr('appui à', 'seat at')}{' '}
+                        <strong>{depths.seatDepth.toFixed(2)} mm</strong>, {tr('rebord', 'lip')}{' '}
                         <strong>{depths.lipHeight.toFixed(2)} mm</strong>.
                         <br />
-                        Aimant :{' '}
+                        {tr('Aimant :', 'Magnet:')}{' '}
                         <strong>
                           {Math.abs(flushOffset) < 0.01
-                            ? 'affleure au dos (0.00 mm)'
+                            ? tr('affleure au dos (0.00 mm)', 'flush with back (0.00 mm)')
                             : flushOffset > 0
-                              ? `dépasse de +${flushOffset.toFixed(2)} mm`
-                              : `en retrait de ${Math.abs(flushOffset).toFixed(2)} mm`}
+                              ? tr(
+                                  `dépasse de +${flushOffset.toFixed(2)} mm`,
+                                  `protrudes by +${flushOffset.toFixed(2)} mm`
+                                )
+                              : tr(
+                                  `en retrait de ${Math.abs(flushOffset).toFixed(2)} mm`,
+                                  `recessed by ${Math.abs(flushOffset).toFixed(2)} mm`
+                                )}
                         </strong>
                         .
                         <br />
-                        Paroi restante : <strong>{wallLamage.toFixed(2)} mm</strong> (lamage) /{' '}
-                        <strong>{wallCenter.toFixed(2)} mm</strong> (centre).
+                        {tr('Paroi restante :', 'Remaining wall:')}{' '}
+                        <strong>{wallLamage.toFixed(2)} mm</strong> ({tr('lamage', 'counterbore')}) /{' '}
+                        <strong>{wallCenter.toFixed(2)} mm</strong> ({tr('centre', 'center')}).
                       </div>
                     );
                   }
                   return (
                     <div>
-                      Poche usinée : <strong>{innerLabel}</strong> × prof.{' '}
+                      {tr('Poche usinée :', 'Machined pocket:')}{' '}
+                      <strong>{innerLabel}</strong> × {tr('prof.', 'depth')}{' '}
                       <strong>{depths.totalDepth.toFixed(2)} mm</strong>.
                       <br />
-                      Paroi restante :{' '}
-                      <strong>{(plate.thickness - depths.totalDepth).toFixed(2)} mm</strong> (sur
-                      plaque {plate.thickness} mm).
+                      {tr('Paroi restante :', 'Remaining wall:')}{' '}
+                      <strong>{(plate.thickness - depths.totalDepth).toFixed(2)} mm</strong> (
+                      {tr('sur plaque', 'on plate')} {plate.thickness} mm).
                     </div>
                   );
                 })()}
@@ -799,26 +855,30 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </div>
 
         <div className="panel-section">
-          <h3 className="panel-title">Grille Switchology</h3>
+          <h3 className="panel-title">{tr('Grille Switchology', 'Switchology Grid')}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <button
               className="btn btn-primary btn-full"
               onClick={() => store.applyAutoMagnets()}
             >
               <Grid size={13} />
-              Appliquer la grille Switchology
+              {tr('Appliquer la grille Switchology', 'Apply Switchology grid')}
             </button>
             <button className="btn btn-danger btn-full" onClick={store.clearMagnets}>
               <Trash2 size={13} />
-              Effacer tous les aimants
+              {isThrough
+                ? tr('Effacer tous les trous internes', 'Clear all inner holes')
+                : tr('Effacer tous les aimants', 'Clear all magnets')}
             </button>
           </div>
         </div>
 
         <div className="panel-section">
           <p style={{ margin: 0, fontSize: 11.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>
-            Astuce : cliquez directement n’importe où sur la faceplate pour poser un aimant manuel,
-            ou faites glisser un aimant existant pour l’ajuster au 0.5 mm.
+            {tr(
+              'Astuce : cliquez directement n’importe où sur la faceplate pour poser un aimant manuel, ou faites glisser un aimant existant pour l’ajuster au 0.5 mm.',
+              'Tip: click anywhere on the faceplate to place a manual magnet/hole, or drag an existing one to adjust in 0.5 mm steps.'
+            )}
           </p>
         </div>
       </aside>
@@ -829,9 +889,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   return (
     <aside className="sidebar-left">
       <div className="panel-section">
-        <h3 className="panel-title">Mode d’Impression 3D</h3>
+        <h3 className="panel-title">{tr('Mode d’Impression 3D', '3D Printing Mode')}</h3>
         <div className="field">
-          <label>Technique de marquage</label>
+          <label>{tr('Technique de marquage', 'Marking Technique')}</label>
           <select
             className="select"
             value={plate.markingMode}
@@ -841,17 +901,23 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               })
             }
           >
-            <option value="inlay">Incrustation affleurante (Multi-couleurs 3MF)</option>
-            <option value="deboss">Gravure en creux (Deboss)</option>
-            <option value="emboss">Texte en relief (Emboss / pause filament)</option>
+            <option value="inlay">
+              {tr('Incrustation affleurante (Multi-couleurs 3MF)', 'Flush Inlay (Multi-color 3MF)')}
+            </option>
+            <option value="deboss">
+              {tr('Gravure en creux (Deboss)', 'Recessed Engraving (Deboss)')}
+            </option>
+            <option value="emboss">
+              {tr('Texte en relief (Emboss / pause filament)', 'Raised Text (Emboss / filament swap)')}
+            </option>
           </select>
         </div>
 
         <div className="field">
           <label>
             {plate.markingMode === 'emboss'
-              ? 'Hauteur de relief (mm)'
-              : 'Profondeur de gravure / inlay (mm)'}
+              ? tr('Hauteur de relief (mm)', 'Relief Height (mm)')
+              : tr('Profondeur de gravure / inlay (mm)', 'Engraving / Inlay Depth (mm)')}
             <span className="badge">{plate.markingDepth.toFixed(2)} mm</span>
           </label>
           <input
@@ -866,7 +932,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
         <div className="field">
           <label>
-            Épaisseur totale plaque (mm)
+            {tr('Épaisseur totale plaque (mm)', 'Total Plate Thickness (mm)')}
             <span className="badge">{plate.thickness.toFixed(1)} mm</span>
           </label>
           <input
@@ -881,7 +947,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
         <div className="field">
           <label>
-            Chanfrein périphérique (mm)
+            {tr('Chanfrein périphérique (mm)', 'Edge Chamfer / Bevel (mm)')}
             <span className="badge">{plate.bevelSize.toFixed(1)} mm</span>
           </label>
           <input
@@ -900,23 +966,31 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             checked={plate.flipFaceDownExport}
             onChange={(e) => store.updatePlate({ flipFaceDownExport: e.target.checked })}
           />
-          Orientation face vers le bas à l’export (AMS / plateau texturé)
+          {tr(
+            'Orientation face vers le bas à l’export (AMS / plateau texturé)',
+            'Flip face-down on export (AMS / textured PEI plate)'
+          )}
         </label>
       </div>
 
       <div className="panel-section">
-        <h3 className="panel-title">Conseils Impression 3D</h3>
+        <h3 className="panel-title">{tr('Conseils Impression 3D', '3D Printing Tips')}</h3>
         <div className="alert alert-info">
           <div>
-            <strong>Mode Incrustation (AMS / MMU) :</strong> exportez en <strong>3MF</strong> avec
-            « face vers le bas » activé et une profondeur de <strong>0.4–0.6 mm</strong> (2 à 3 couches
-            en 0.2 mm). Le rendu sur plateau PEI texturé est quasi professionnel !
+            <strong>{tr('Mode Incrustation (AMS / MMU) :', 'Flush Inlay (AMS / MMU):')}</strong>{' '}
+            {tr(
+              'exportez en 3MF avec « face vers le bas » activé et une profondeur de 0.4–0.6 mm (2 à 3 couches en 0.2 mm). Le rendu sur plateau PEI texturé est quasi professionnel !',
+              'export as 3MF with "face-down" enabled and 0.4–0.6 mm depth (2–3 layers at 0.2 mm). Textured PEI gives a clean, near-factory finish!'
+            )}
           </div>
         </div>
         <div className="alert alert-info" style={{ marginBottom: 0 }}>
           <div>
-            <strong>Imprimante mono-couleur :</strong> utilisez le mode <strong>Relief (Emboss)</strong>{' '}
-            et insérez un changement de filament (M600) à la couche{' '}
+            <strong>{tr('Imprimante mono-couleur :', 'Single-color printer:')}</strong>{' '}
+            {tr(
+              'utilisez le mode Relief (Emboss) et insérez un changement de filament (M600) à la couche',
+              'use Raised Text (Emboss) mode and insert a filament change (M600) at layer height'
+            )}{' '}
             <strong>{plate.thickness.toFixed(1)} mm</strong>.
           </div>
         </div>

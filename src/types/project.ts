@@ -180,7 +180,7 @@ export interface MagnetPocket {
   depthClearance: number; // mm (jeu en profondeur en mode poche simple)
   // Lamage extérieur + coupelle centrale porte-aimant (collerette de vis Switchology)
   counterboreEnabled?: boolean;
-  counterboreDiameter?: number; // mm (ex: 9.0)
+  counterboreDiameter?: number; // mm (ex: 9.5)
   counterboreDepth?: number;    // mm (ex: 1.4)
   magnetSeatDepth?: number;     // mm — profondeur de la face d'appui de l'aimant depuis le dos (ex: 1.0)
   magnetRecessDepth?: number;   // mm — hauteur du rebord de centrage de la coupelle (ex: 0.3 ; 0 = plot plat)
