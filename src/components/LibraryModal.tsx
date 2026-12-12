@@ -15,39 +15,40 @@ import { PROJECT_TEMPLATES } from '../data/presets';
 import { getTemplateLabel, Locale, useI18n } from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
 import { LibraryEntry } from '../types/project';
+import {
+  FILE_PICKER_TYPES,
+  getLastLibraryFilename,
+  openJsonFileWithPersistence,
+  SaveFileResult,
+  saveFileWithPersistence,
+  setLastLibraryFilename,
+} from '../utils/filePersistence';
 
 interface LibraryModalProps {
   store: ProjectStore;
   onClose: () => void;
 }
 
-export function downloadLibraryJsonFile(store: ProjectStore) {
-  const blob = new Blob([JSON.stringify(store.library, null, 2)], {
-    type: 'application/json',
+export async function downloadLibraryJsonFile(store: ProjectStore): Promise<SaveFileResult> {
+  const jsonText = JSON.stringify(store.library, null, 2);
+  return saveFileWithPersistence(jsonText, getLastLibraryFilename(), 'application/json', {
+    category: 'json',
+    types: FILE_PICKER_TYPES.json,
+    rememberAsLibraryFilename: true,
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'faceplates-library.json';
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
-function downloadSingleEntryJson(entry: LibraryEntry) {
+async function downloadSingleEntryJson(entry: LibraryEntry): Promise<SaveFileResult> {
   const slug =
     entry.project.name
       .replace(/[^a-z0-9-_]+/gi, '_')
       .replace(/^_+|_+$/g, '')
       .toLowerCase() || 'faceplate';
-  const blob = new Blob([JSON.stringify(entry.project, null, 2)], {
-    type: 'application/json',
+  const jsonText = JSON.stringify(entry.project, null, 2);
+  return saveFileWithPersistence(jsonText, `${slug}.faceplate.json`, 'application/json', {
+    category: 'json',
+    types: FILE_PICKER_TYPES.json,
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${slug}.faceplate.json`;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 function formatDateLocale(iso: string, locale: Locale): string {
@@ -72,37 +73,55 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
     null
   );
 
+  const importJsonText = (rawText: string, filename?: string) => {
+    try {
+      const parsed = JSON.parse(rawText);
+      const res = store.importLibraryJson(parsed, importMode);
+      if (res.error) {
+        setFeedback({ kind: 'error', text: res.error });
+      } else {
+        if (filename && parsed && typeof parsed === 'object' && Array.isArray(parsed.entries)) {
+          setLastLibraryFilename(filename);
+        }
+        setFeedback({
+          kind: 'success',
+          text:
+            importMode === 'replace'
+              ? tr(
+                  `Bibliothèque remplacée (${res.count} projet${res.count > 1 ? 's' : ''}).`,
+                  `Library replaced (${res.count} project${res.count > 1 ? 's' : ''}).`
+                )
+              : tr(
+                  `${res.count} projet${res.count > 1 ? 's' : ''} importé${res.count > 1 ? 's' : ''} dans la bibliothèque.`,
+                  `${res.count} project${res.count > 1 ? 's' : ''} imported into the library.`
+                ),
+        });
+      }
+    } catch {
+      setFeedback({
+        kind: 'error',
+        text: tr('Impossible de lire le fichier JSON.', 'Unable to read JSON file.'),
+      });
+    }
+  };
+
+  const handleOpenImport = async () => {
+    const result = await openJsonFileWithPersistence();
+    if (result.status === 'opened') {
+      importJsonText(result.text, result.filename);
+      return;
+    }
+    if (result.status === 'fallback') {
+      fileInputRef.current?.click();
+    }
+  };
+
   const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        const res = store.importLibraryJson(parsed, importMode);
-        if (res.error) {
-          setFeedback({ kind: 'error', text: res.error });
-        } else {
-          setFeedback({
-            kind: 'success',
-            text:
-              importMode === 'replace'
-                ? tr(
-                    `Bibliothèque remplacée (${res.count} projet${res.count > 1 ? 's' : ''}).`,
-                    `Library replaced (${res.count} project${res.count > 1 ? 's' : ''}).`
-                  )
-                : tr(
-                    `${res.count} projet${res.count > 1 ? 's' : ''} importé${res.count > 1 ? 's' : ''} dans la bibliothèque.`,
-                    `${res.count} project${res.count > 1 ? 's' : ''} imported into the library.`
-                  ),
-          });
-        }
-      } catch {
-        setFeedback({
-          kind: 'error',
-          text: tr('Impossible de lire le fichier JSON.', 'Unable to read JSON file.'),
-        });
-      }
+      importJsonText(String(reader.result), file.name);
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -153,15 +172,27 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
           >
             <button
               className="btn btn-primary"
-              onClick={() => {
-                downloadLibraryJsonFile(store);
-                setFeedback({
-                  kind: 'success',
-                  text: tr(
-                    `Bibliothèque complète téléchargée (${store.library.entries.length} projet${store.library.entries.length > 1 ? 's' : ''}) dans faceplates-library.json.`,
-                    `Full library downloaded (${store.library.entries.length} project${store.library.entries.length > 1 ? 's' : ''}) as faceplates-library.json.`
-                  ),
-                });
+              onClick={async () => {
+                try {
+                  const res = await downloadLibraryJsonFile(store);
+                  if (res.status === 'saved') {
+                    setFeedback({
+                      kind: 'success',
+                      text: tr(
+                        `Bibliothèque complète enregistrée (${store.library.entries.length} projet${store.library.entries.length > 1 ? 's' : ''}) dans ${res.filename}.`,
+                        `Full library saved (${store.library.entries.length} project${store.library.entries.length > 1 ? 's' : ''}) as ${res.filename}.`
+                      ),
+                    });
+                  }
+                } catch (err) {
+                  setFeedback({
+                    kind: 'error',
+                    text: tr(
+                      `Impossible d'enregistrer le fichier JSON : ${err instanceof Error ? err.message : String(err)}`,
+                      `Unable to save JSON file: ${err instanceof Error ? err.message : String(err)}`
+                    ),
+                  });
+                }
               }}
             >
               <Download size={14} />
@@ -184,7 +215,7 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
               </select>
               <button
                 className="btn"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => void handleOpenImport()}
                 title={tr(
                   'Charger une bibliothèque (.json) ou ajouter un projet individuel',
                   'Load a library (.json) or add a single project'
@@ -367,7 +398,28 @@ export const LibraryModal: React.FC<LibraryModalProps> = ({ store, onClose }) =>
                     </button>
                     <button
                       className="btn btn-icon btn-sm"
-                      onClick={() => downloadSingleEntryJson(entry)}
+                      onClick={async () => {
+                        try {
+                          const res = await downloadSingleEntryJson(entry);
+                          if (res.status === 'saved') {
+                            setFeedback({
+                              kind: 'success',
+                              text: tr(
+                                `Projet « ${p.name} » enregistré sous ${res.filename}.`,
+                                `Project "${p.name}" saved as ${res.filename}.`
+                              ),
+                            });
+                          }
+                        } catch (err) {
+                          setFeedback({
+                            kind: 'error',
+                            text: tr(
+                              `Impossible d'enregistrer le projet : ${err instanceof Error ? err.message : String(err)}`,
+                              `Unable to save project: ${err instanceof Error ? err.message : String(err)}`
+                            ),
+                          });
+                        }
+                      }}
                       title={tr('Exporter uniquement ce projet (.json)', 'Export only this project (.json)')}
                     >
                       <Download size={12} />

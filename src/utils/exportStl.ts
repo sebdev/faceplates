@@ -90,14 +90,18 @@ export function downloadMergedStl(built: BuiltPlate3D, projectName: string) {
   triggerDownload(stl, `${sanitizeFilename(projectName)}.stl`, 'model/stl');
 }
 
-export function downloadMultiStlZip(built: BuiltPlate3D, projectName: string) {
-  const baseName = sanitizeFilename(projectName);
+export function buildMultiStlZip(built: BuiltPlate3D): Uint8Array {
   const files: Record<string, Uint8Array> = {};
   built.parts.forEach((part, idx) => {
     const partSlug = sanitizeFilename(part.name);
     const filename = `${String(idx + 1).padStart(2, '0')}_${partSlug}.stl`;
     files[filename] = buildBinaryStl(part.positions, part.indices, part.name);
   });
-  const zipped = zipSync(files, { level: 6 });
+  return zipSync(files, { level: 6 });
+}
+
+export function downloadMultiStlZip(built: BuiltPlate3D, projectName: string) {
+  const baseName = sanitizeFilename(projectName);
+  const zipped = buildMultiStlZip(built);
   triggerDownload(zipped, `${baseName}_multi_stl.zip`, 'application/zip');
 }

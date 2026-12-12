@@ -16,6 +16,7 @@ import {
 import { useI18n } from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
 import { AppTab } from '../types/project';
+import { openJsonFileWithPersistence, setLastLibraryFilename } from '../utils/filePersistence';
 import { downloadLibraryJsonFile } from './LibraryModal';
 
 interface TopBarProps {
@@ -42,20 +43,45 @@ export const TopBar: React.FC<TopBarProps> = ({
   const { locale, toggleLocale, tr } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const importJsonText = (rawText: string, filename?: string) => {
+    try {
+      const parsed = JSON.parse(rawText);
+      const res = store.importLibraryJson(parsed, 'merge');
+      if (res.error) {
+        alert(res.error);
+      } else if (filename && parsed && typeof parsed === 'object' && Array.isArray(parsed.entries)) {
+        setLastLibraryFilename(filename);
+      }
+    } catch {
+      alert(tr('Impossible de lire le fichier JSON.', 'Unable to read JSON file.'));
+    }
+  };
+
+  const handleOpenJson = async () => {
+    const result = await openJsonFileWithPersistence();
+    if (result.status === 'opened') {
+      importJsonText(result.text, result.filename);
+      return;
+    }
+    if (result.status === 'fallback') {
+      fileInputRef.current?.click();
+    }
+  };
+
+  const handleSaveJson = async () => {
+    try {
+      await downloadLibraryJsonFile(store);
+    } catch {
+      alert(tr("Impossible d'enregistrer le fichier JSON.", 'Unable to save JSON file.'));
+    }
+  };
+
   const handleLoadJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        const res = store.importLibraryJson(parsed, 'merge');
-        if (res.error) {
-          alert(res.error);
-        }
-      } catch {
-        alert(tr('Impossible de lire le fichier JSON.', 'Unable to read JSON file.'));
-      }
+      importJsonText(String(reader.result), file.name);
     };
     reader.readAsText(file);
     e.target.value = '';
@@ -149,7 +175,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             advancedMode ? 'Disable advanced mode' : 'Enable advanced mode'
           )}
         >
-          <span>{tr('Avancé', 'Advanced')}</span>
+          <span className="mode-switch-label">
+            {advancedMode ? tr('Avancé', 'Advanced') : tr('Basique', 'Basic')}
+          </span>
           <span className="mode-switch-track" aria-hidden="true">
             <span className="mode-switch-thumb" />
           </span>
@@ -184,7 +212,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           className="btn btn-icon"
-          onClick={() => downloadLibraryJsonFile(store)}
+          onClick={() => void handleSaveJson()}
           title={tr(
             'Sauvegarder toute la bibliothèque (1 seul fichier faceplates-library.json)',
             'Save entire library (single faceplates-library.json file)'
@@ -194,7 +222,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
         <button
           className="btn btn-icon"
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => void handleOpenJson()}
           title={tr(
             'Importer une bibliothèque ou un projet (.json)',
             'Import a library or project (.json)'

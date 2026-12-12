@@ -8,6 +8,7 @@ import { RightInspector } from './components/RightInspector';
 import { TopBar } from './components/TopBar';
 import { useProjectStore } from './store/useProjectStore';
 import { AppTab } from './types/project';
+import { preloadFileHandles } from './utils/filePersistence';
 import { preloadAllFonts } from './utils/fontEngine';
 import { analyzeMagnets } from './utils/geometry2d';
 
@@ -46,6 +47,7 @@ export const App: React.FC = () => {
     preloadAllFonts()
       .then(() => setFontsLoaded(true))
       .catch((err) => console.error('Erreur chargement polices TTF:', err));
+    void preloadFileHandles();
   }, []);
 
   // Raccourcis clavier (Undo, Redo, Duplicate, Delete)

@@ -10,9 +10,16 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { ProjectStore } from '../store/useProjectStore';
-import { downloadDxf, downloadSvg } from '../utils/export2d';
-import { downloadMultiColor3mf } from '../utils/export3mf';
-import { downloadMergedStl, downloadMultiStlZip } from '../utils/exportStl';
+import { buildDxf, buildSvg1To1 } from '../utils/export2d';
+import { buildMultiColor3mf } from '../utils/export3mf';
+import { buildBinaryStl, buildMultiStlZip, sanitizeFilename } from '../utils/exportStl';
+import {
+  fallbackTriggerDownload,
+  FILE_PICKER_TYPES,
+  FilePickerAcceptType,
+  pickSaveTarget,
+  writeDataToPickedHandle,
+} from '../utils/filePersistence';
 import { MagnetDiagnostic } from '../utils/geometry2d';
 import { buildPlate3D } from '../utils/manifoldEngine';
 
@@ -38,17 +45,35 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const runExport = async (
     key: string,
     label: string,
-    fn: () => Promise<void>
+    suggestedName: string,
+    types: FilePickerAcceptType[],
+    buildData: () => Promise<{ data: Uint8Array | string; mime: string }>
   ) => {
+    // Ouvre le sélecteur "Enregistrer sous" immédiatement dans le geste utilisateur
+    // (mémorise le dernier dossier entre sessions sans perdre la user activation pendant le calcul 3D)
+    const target = await pickSaveTarget({
+      category: 'export',
+      suggestedName,
+      types,
+    });
+    if (target.status === 'cancelled') return;
+
     setBusy(key);
     setFeedback(null);
     try {
-      await fn();
+      const { data, mime } = await buildData();
+      let savedName = suggestedName;
+      if (target.status === 'picked') {
+        await writeDataToPickedHandle(target.handle, target.category, data, mime);
+        savedName = target.handle.name;
+      } else {
+        fallbackTriggerDownload(data, suggestedName, mime);
+      }
       setFeedback({
         kind: 'success',
         text: tr(
-          `Export « ${label} » téléchargé avec succès.`,
-          `"${label}" export downloaded successfully.`
+          `Export « ${label} » enregistré sous ${savedName}.`,
+          `"${label}" export saved as ${savedName}.`
         ),
       });
     } catch (err) {
@@ -197,10 +222,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               className="btn btn-primary"
               disabled={busy !== null}
               onClick={() =>
-                runExport('3mf', tr('3MF multi-couleurs', 'Multi-color 3MF'), async () => {
-                  const built = await buildPlate3D(project, { applyFlipForExport: true });
-                  downloadMultiColor3mf(built, project.name);
-                })
+                runExport(
+                  '3mf',
+                  tr('3MF multi-couleurs', 'Multi-color 3MF'),
+                  `${sanitizeFilename(project.name)}.3mf`,
+                  FILE_PICKER_TYPES.threemf,
+                  async () => {
+                    const built = await buildPlate3D(project, { applyFlipForExport: true });
+                    return {
+                      data: buildMultiColor3mf(built, project.name),
+                      mime: 'model/3mf',
+                    };
+                  }
+                )
               }
             >
               {busy === '3mf' ? (
@@ -231,10 +265,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="btn btn-amber"
                 disabled={busy !== null}
                 onClick={() =>
-                  runExport('stl', tr('STL unique', 'Single STL'), async () => {
-                    const built = await buildPlate3D(project, { applyFlipForExport: true });
-                    downloadMergedStl(built, project.name);
-                  })
+                  runExport(
+                    'stl',
+                    tr('STL unique', 'Single STL'),
+                    `${sanitizeFilename(project.name)}.stl`,
+                    FILE_PICKER_TYPES.stl,
+                    async () => {
+                      const built = await buildPlate3D(project, { applyFlipForExport: true });
+                      return {
+                        data: buildBinaryStl(
+                          built.mergedPositions,
+                          built.mergedIndices,
+                          project.name
+                        ),
+                        mime: 'model/stl',
+                      };
+                    }
+                  )
                 }
               >
                 {busy === 'stl' ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
@@ -244,10 +291,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 className="btn btn-sm"
                 disabled={busy !== null}
                 onClick={() =>
-                  runExport('zip', tr('ZIP multi-STL', 'Multi-STL ZIP'), async () => {
-                    const built = await buildPlate3D(project, { applyFlipForExport: true });
-                    downloadMultiStlZip(built, project.name);
-                  })
+                  runExport(
+                    'zip',
+                    tr('ZIP multi-STL', 'Multi-STL ZIP'),
+                    `${sanitizeFilename(project.name)}_multi_stl.zip`,
+                    FILE_PICKER_TYPES.zip,
+                    async () => {
+                      const built = await buildPlate3D(project, { applyFlipForExport: true });
+                      return {
+                        data: buildMultiStlZip(built),
+                        mime: 'application/zip',
+                      };
+                    }
+                  )
                 }
               >
                 {tr('ZIP Multi-STL', 'Multi-STL ZIP')}
@@ -279,14 +335,36 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <button
                 className="btn"
                 disabled={busy !== null}
-                onClick={() => runExport('svg', 'SVG 1:1', () => downloadSvg(project))}
+                onClick={() =>
+                  runExport(
+                    'svg',
+                    'SVG 1:1',
+                    `${sanitizeFilename(project.name)}.svg`,
+                    FILE_PICKER_TYPES.svg,
+                    async () => ({
+                      data: await buildSvg1To1(project),
+                      mime: 'image/svg+xml',
+                    })
+                  )
+                }
               >
                 <Download size={14} /> .SVG
               </button>
               <button
                 className="btn"
                 disabled={busy !== null}
-                onClick={() => runExport('dxf', tr('DXF CAO', 'CAD DXF'), () => downloadDxf(project))}
+                onClick={() =>
+                  runExport(
+                    'dxf',
+                    tr('DXF CAO', 'CAD DXF'),
+                    `${sanitizeFilename(project.name)}.dxf`,
+                    FILE_PICKER_TYPES.dxf,
+                    async () => ({
+                      data: await buildDxf(project),
+                      mime: 'application/dxf',
+                    })
+                  )
+                }
               >
                 <Download size={14} /> .DXF
               </button>

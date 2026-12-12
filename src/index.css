@@ -120,6 +120,11 @@ body,
   color: #fbbf24;
 }
 
+.mode-switch-label {
+  min-width: 54px;
+  text-align: left;
+}
+
 .mode-switch-track {
   position: relative;
   width: 30px;
