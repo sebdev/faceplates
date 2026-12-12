@@ -42,6 +42,7 @@ import {
   isGridCellOccupied,
   isIntersectionInsideModule,
   MagnetDiagnostic,
+  modulesOverlapOnGrid,
   polygonsToSvgPath,
   roundedRectPolygon,
 } from '../utils/geometry2d';
@@ -50,6 +51,8 @@ interface Canvas2DProps {
   store: ProjectStore;
   activeTab: AppTab;
   activeModuleTool: string | null;
+  draggingCatalogModuleId?: string | null;
+  onClearCatalogDrag?: () => void;
   magnetDiagnostics: MagnetDiagnostic[];
   fontsLoaded: boolean;
   referenceModuleId?: string | null;
@@ -135,6 +138,8 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
   store,
   activeTab,
   activeModuleTool,
+  draggingCatalogModuleId = null,
+  onClearCatalogDrag,
   magnetDiagnostics,
   fontsLoaded,
   referenceModuleId = null,
@@ -164,10 +169,25 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
     left: number;
     top: number;
   } | null>(null);
+  const [catalogDropPreview, setCatalogDropPreview] = useState<{
+    moduleId: string;
+    col: number;
+    row: number;
+    colSpan: number;
+    rowSpan: number;
+    valid: boolean;
+  } | null>(null);
 
   useEffect(() => {
     setModuleMenu(null);
+    setCatalogDropPreview(null);
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!draggingCatalogModuleId) {
+      setCatalogDropPreview(null);
+    }
+  }, [draggingCatalogModuleId]);
 
   const isControlPanelView = activeTab === 'builder' && showHardware && !showFaceplateInBuilder;
   const shouldShowGraphics =
@@ -585,9 +605,82 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
     return computeGridDropPlan(plate, project.modules, drag.id, drag.cursorCol, drag.cursorRow);
   }, [drag, plate, project.modules]);
 
+  const computeCatalogDrop = useCallback(
+    (clientX: number, clientY: number, moduleId: string) => {
+      const mm = clientToMm(clientX, clientY);
+      const { originX: ox, originY: oy } = getGridOrigin(plate);
+      const { colSpan, rowSpan } = getModuleSpan(moduleId, 0);
+      if (colSpan > plate.cols || rowSpan > plate.rows) {
+        return { moduleId, col: 0, row: 0, colSpan, rowSpan, valid: false };
+      }
+      const rawCol = Math.floor((mm.x - ox) / plate.cellWidth - (colSpan - 1) / 2);
+      const rawRow = Math.floor((mm.y - oy) / plate.cellHeight - (rowSpan - 1) / 2);
+      const col = Math.max(0, Math.min(plate.cols - colSpan, rawCol));
+      const row = Math.max(0, Math.min(plate.rows - rowSpan, rawRow));
+      const rect = { col, row, colSpan, rowSpan };
+      const hasOverlap = project.modules.some((m) => {
+        const sp = getModuleSpan(m.moduleId, m.rotation);
+        return modulesOverlapOnGrid(
+          { col: m.col, row: m.row, colSpan: sp.colSpan, rowSpan: sp.rowSpan },
+          rect
+        );
+      });
+      return { moduleId, col, row, colSpan, rowSpan, valid: !hasOverlap };
+    },
+    [clientToMm, plate, project.modules]
+  );
+
+  const handleViewportDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (activeTab !== 'builder') return;
+    const modId =
+      draggingCatalogModuleId ||
+      (e.dataTransfer.types.includes('application/x-faceplate-module') ? activeModuleTool : null);
+    if (!modId) return;
+    e.preventDefault();
+    const preview = computeCatalogDrop(e.clientX, e.clientY, modId);
+    e.dataTransfer.dropEffect = preview.valid ? 'copy' : 'none';
+    setCatalogDropPreview(preview);
+  };
+
+  const handleViewportDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    const vp = viewportRef.current;
+    if (vp && e.relatedTarget instanceof Node && vp.contains(e.relatedTarget)) {
+      return;
+    }
+    setCatalogDropPreview(null);
+  };
+
+  const handleViewportDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    if (activeTab !== 'builder') return;
+    const modId =
+      e.dataTransfer.getData('application/x-faceplate-module') || draggingCatalogModuleId;
+    if (!modId) return;
+    e.preventDefault();
+    const preview = computeCatalogDrop(e.clientX, e.clientY, modId);
+    if (preview.valid) {
+      store.placeModuleInCell(preview.col, preview.row, modId);
+    }
+    setCatalogDropPreview(null);
+    onClearCatalogDrag?.();
+  };
+
   const bannerHint =
     activeTab === 'builder'
-      ? drag?.kind === 'drag-grid-module' && drag.active
+      ? catalogDropPreview
+        ? (() => {
+            const def = getModuleDef(catalogDropPreview.moduleId);
+            const shortName = getModuleText(def.id, def, locale).shortName;
+            return catalogDropPreview.valid
+              ? tr(
+                  `Relâchez pour poser « ${shortName} » en C${catalogDropPreview.col + 1}·L${catalogDropPreview.row + 1}`,
+                  `Release to drop "${shortName}" at C${catalogDropPreview.col + 1}·R${catalogDropPreview.row + 1}`
+                )
+              : tr(
+                  `Emplacement occupé (impossible de poser « ${shortName} » ici)`,
+                  `Slot occupied (cannot drop "${shortName}" here)`
+                );
+          })()
+        : drag?.kind === 'drag-grid-module' && drag.active
         ? gridDropPlan?.kind === 'swap'
           ? tr(
               'Relâchez pour échanger (⇄) la position des 2 modules',
@@ -612,13 +705,13 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
               const def = getModuleDef(activeModuleTool);
               const shortName = getModuleText(def.id, def, locale).shortName;
               return tr(
-                `Cliquez sur une case vide pour poser « ${shortName} » • Glissez un module sur un autre pour échanger`,
-                `Click an empty slot to place "${shortName}" • Drag a module onto another to swap`
+                `Glissez un module du catalogue ou cliquez sur une case vide pour poser « ${shortName} » • Glissez pour échanger`,
+                `Drag a module from the catalog or click an empty slot to place "${shortName}" • Drag to swap`
               );
             })()
           : tr(
-              'Glissez un module sur un autre pour échanger • Utilisez ••• pour tourner ou retirer',
-              'Drag a module onto another to swap • Use ••• to rotate or remove'
+              'Glissez un module du catalogue sur le boîtier • Glissez un module posé sur un autre pour échanger',
+              'Drag a module from the catalog onto the panel • Drag a placed module onto another to swap'
             )
       : activeTab === 'designer'
         ? pickingModuleTarget
@@ -679,7 +772,13 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
       : null;
 
   return (
-    <div ref={viewportRef} className="viewport">
+    <div
+      ref={viewportRef}
+      className="viewport"
+      onDragOver={handleViewportDragOver}
+      onDragLeave={handleViewportDragLeave}
+      onDrop={handleViewportDrop}
+    >
       <div className="canvas-banner">
         <span>{bannerHint}</span>
       </div>
@@ -1125,6 +1224,45 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
               </g>
             );
           })()}
+
+        {/* Prévisualisation en direct du glisser-déposer depuis le catalogue de gauche */}
+        {activeTab === 'builder' && catalogDropPreview && (() => {
+          const tileW = catalogDropPreview.colSpan * plate.cellWidth;
+          const tileH = catalogDropPreview.rowSpan * plate.cellHeight;
+          const destX = originX + catalogDropPreview.col * plate.cellWidth;
+          const destY = originY + catalogDropPreview.row * plate.cellHeight;
+          const cx = destX + tileW / 2;
+          const cy = destY + tileH / 2;
+          return (
+            <g pointerEvents="none">
+              <rect
+                x={destX + 0.6}
+                y={destY + 0.6}
+                width={tileW - 1.2}
+                height={tileH - 1.2}
+                rx={2.2}
+                fill={
+                  catalogDropPreview.valid
+                    ? 'rgba(56, 189, 248, 0.22)'
+                    : 'rgba(239, 68, 68, 0.22)'
+                }
+                stroke={catalogDropPreview.valid ? '#38bdf8' : '#ef4444'}
+                strokeWidth={0.95}
+                strokeDasharray="2.2 1.4"
+              />
+              <g transform={`translate(${cx} ${cy})`} opacity={catalogDropPreview.valid ? 0.78 : 0.45}>
+                <ModuleHardwareBody
+                  moduleId={catalogDropPreview.moduleId}
+                  idPrefix="hw"
+                  showTileBacking={true}
+                  backlit={showBacklight}
+                  tileWidth={tileW}
+                  tileHeight={tileH}
+                />
+              </g>
+            </g>
+          );
+        })()}
 
         {/* Éléments graphiques 2D vectorisés (faceplate) */}
         {shouldShowGraphics && renderedGraphics.map(({ el, groups, color }) => {

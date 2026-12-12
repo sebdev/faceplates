@@ -89,16 +89,71 @@ function alignMagnetsToGrid(
   });
 }
 
+function findFirstFreeGridSlot(
+  plate: PlateConfig,
+  modules: PlacedModule[],
+  colSpan: number,
+  rowSpan: number
+): { col: number; row: number } | null {
+  for (let row = 0; row <= plate.rows - rowSpan; row++) {
+    for (let col = 0; col <= plate.cols - colSpan; col++) {
+      const rect = { col, row, colSpan, rowSpan };
+      const occupied = modules.some((m) => {
+        const sp = getModuleSpan(m.moduleId, m.rotation);
+        return modulesOverlapOnGrid(
+          { col: m.col, row: m.row, colSpan: sp.colSpan, rowSpan: sp.rowSpan },
+          rect
+        );
+      });
+      if (!occupied) return { col, row };
+    }
+  }
+  return null;
+}
+
 function normalizeGridModules(project: FaceplateProject): FaceplateProject {
-  const { plate } = project;
-  const modules = project.modules.map((m) => {
-    if (!m.gridLocked) return m;
+  const plate: PlateConfig = { ...project.plate, gridEnabled: true };
+  const { originX, originY } = getGridOrigin(plate);
+  const modules: PlacedModule[] = [];
+
+  for (const m of project.modules) {
     const { colSpan, rowSpan } = getModuleSpan(m.moduleId, m.rotation);
-    const col = Math.max(0, Math.min(Math.max(0, plate.cols - colSpan), m.col));
-    const row = Math.max(0, Math.min(Math.max(0, plate.rows - rowSpan), m.row));
+    let col = m.gridLocked
+      ? Math.max(0, Math.min(Math.max(0, plate.cols - colSpan), m.col))
+      : Math.max(
+          0,
+          Math.min(
+            Math.max(0, plate.cols - colSpan),
+            Math.floor((m.x - originX) / plate.cellWidth)
+          )
+        );
+    let row = m.gridLocked
+      ? Math.max(0, Math.min(Math.max(0, plate.rows - rowSpan), m.row))
+      : Math.max(
+          0,
+          Math.min(
+            Math.max(0, plate.rows - rowSpan),
+            Math.floor((m.y - originY) / plate.cellHeight)
+          )
+        );
+    // Si un ancien module libre tombait sur une case déjà occupée, trouver la première case libre
+    const rect = { col, row, colSpan, rowSpan };
+    const collides = modules.some((existing) => {
+      const sp = getModuleSpan(existing.moduleId, existing.rotation);
+      return modulesOverlapOnGrid(
+        { col: existing.col, row: existing.row, colSpan: sp.colSpan, rowSpan: sp.rowSpan },
+        rect
+      );
+    });
+    if (collides) {
+      const fallback = findFirstFreeGridSlot(plate, modules, colSpan, rowSpan);
+      if (!fallback) continue;
+      col = fallback.col;
+      row = fallback.row;
+    }
     const center = getGridCellCenter(plate, col, row, colSpan, rowSpan);
-    return { ...m, col, row, ...center };
-  });
+    modules.push({ ...m, gridLocked: true, col, row, ...center });
+  }
 
   // Migration transparente : active/met à jour le lamage collerette Switchology
   // (Ø 9.0 × 1.4 mm + coupelle aimant Ø 3.2 mm, appui 1.0 mm, rebord 0.3 mm) sur les projets existants.
@@ -182,7 +237,7 @@ function normalizeGridModules(project: FaceplateProject): FaceplateProject {
 
   const alignedMagnets = alignMagnetsToGrid(plate, magnets);
 
-  return { ...project, modules, magnetDefaults, magnets: alignedMagnets };
+  return { ...project, plate, modules, magnetDefaults, magnets: alignedMagnets };
 }
 
 function deepClone<T>(obj: T): T {
@@ -550,15 +605,14 @@ export function useProjectStore() {
             nextPatch.markingDepth = DEFAULT_MARKING_DEPTH[nextPatch.markingMode];
           }
         }
-        const plate = { ...p.plate, ...nextPatch };
+        const plate: PlateConfig = { ...p.plate, ...nextPatch, gridEnabled: true };
         // Recalculer automatiquement les positions des modules verrouillés sur la grille (y compris multi-slots)
         const modules = p.modules.map((m) => {
-          if (!m.gridLocked) return m;
           const { colSpan, rowSpan } = getModuleSpan(m.moduleId, m.rotation);
           const clampedCol = Math.max(0, Math.min(Math.max(0, plate.cols - colSpan), m.col));
           const clampedRow = Math.max(0, Math.min(Math.max(0, plate.rows - rowSpan), m.row));
           const center = getGridCellCenter(plate, clampedCol, clampedRow, colSpan, rowSpan);
-          return { ...m, col: clampedCol, row: clampedRow, ...center };
+          return { ...m, gridLocked: true, col: clampedCol, row: clampedRow, ...center };
         });
         const gridGeometryChanged =
           plate.width !== p.plate.width ||
@@ -723,17 +777,22 @@ export function useProjectStore() {
   );
 
   const addFreeModule = useCallback(
-    (moduleId: string, x?: number, y?: number) => {
-      const newId = uid('mod');
+    (moduleId: string) => {
+      let createdId: string | null = null;
       commit((p) => {
+        const { colSpan, rowSpan } = getModuleSpan(moduleId, 0);
+        const slot = findFirstFreeGridSlot(p.plate, p.modules, colSpan, rowSpan);
+        if (!slot) return p;
+        const newId = uid('mod');
+        createdId = newId;
+        const center = getGridCellCenter(p.plate, slot.col, slot.row, colSpan, rowSpan);
         const mod: PlacedModule = {
           id: newId,
           moduleId,
-          gridLocked: false,
-          col: 0,
-          row: 0,
-          x: x ?? Number((p.plate.width / 2).toFixed(1)),
-          y: y ?? Number((p.plate.height / 2).toFixed(1)),
+          gridLocked: true,
+          col: slot.col,
+          row: slot.row,
+          ...center,
           rotation: 0,
           ...(moduleId === 'custom-cutout'
             ? { customShape: 'circle', customWidth: 12, customHeight: 12, customRadius: 1 }
@@ -741,7 +800,9 @@ export function useProjectStore() {
         };
         return { ...p, modules: [...p.modules, mod] };
       });
-      setSelection({ kind: 'module', id: newId });
+      if (createdId) {
+        setSelection({ kind: 'module', id: createdId });
+      }
     },
     [commit]
   );
@@ -752,14 +813,12 @@ export function useProjectStore() {
         (p) => {
           const target = p.modules.find((m) => m.id === id);
           if (!target) return p;
-          const next = { ...target, ...patch };
+          const next = { ...target, ...patch, gridLocked: true };
           const needsGridRecalc =
-            next.gridLocked &&
-            (patch.col !== undefined ||
-              patch.row !== undefined ||
-              patch.rotation !== undefined ||
-              patch.moduleId !== undefined ||
-              patch.gridLocked === true);
+            patch.col !== undefined ||
+            patch.row !== undefined ||
+            patch.rotation !== undefined ||
+            patch.moduleId !== undefined;
 
           if (!needsGridRecalc) {
             return {
@@ -1346,21 +1405,32 @@ export function useProjectStore() {
     } else if (selection.kind === 'module') {
       const item = project.modules.find((m) => m.id === selection.id);
       if (!item) return;
-      const newId = uid('mod');
-      commit((p) => ({
-        ...p,
-        modules: [
-          ...p.modules,
-          {
-            ...item,
-            id: newId,
-            gridLocked: false,
-            x: Number((item.x + 10).toFixed(1)),
-            y: Number((item.y + 10).toFixed(1)),
-          },
-        ],
-      }));
-      setSelection({ kind: 'module', id: newId });
+      let createdId: string | null = null;
+      commit((p) => {
+        const { colSpan, rowSpan } = getModuleSpan(item.moduleId, item.rotation);
+        const slot = findFirstFreeGridSlot(p.plate, p.modules, colSpan, rowSpan);
+        if (!slot) return p;
+        const newId = uid('mod');
+        createdId = newId;
+        const center = getGridCellCenter(p.plate, slot.col, slot.row, colSpan, rowSpan);
+        return {
+          ...p,
+          modules: [
+            ...p.modules,
+            {
+              ...item,
+              id: newId,
+              gridLocked: true,
+              col: slot.col,
+              row: slot.row,
+              ...center,
+            },
+          ],
+        };
+      });
+      if (createdId) {
+        setSelection({ kind: 'module', id: createdId });
+      }
     }
   }, [selection, selectedGraphicIds, project, addGraphic, addMagnet, commit, setGraphicSelection, setSelection]);
 

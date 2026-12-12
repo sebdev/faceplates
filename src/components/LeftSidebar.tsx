@@ -30,6 +30,7 @@ interface LeftSidebarProps {
   activeTab: AppTab;
   activeModuleTool: string | null;
   onSelectModuleTool: (id: string | null) => void;
+  onCatalogDragChange?: (moduleId: string | null) => void;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -37,6 +38,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   activeTab,
   activeModuleTool,
   onSelectModuleTool,
+  onCatalogDragChange,
 }) => {
   const { locale, tr } = useI18n();
   const { project } = store;
@@ -215,59 +217,48 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             </div>
           </div>
 
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={plate.gridEnabled}
-              onChange={(e) => store.updatePlate({ gridEnabled: e.target.checked })}
-            />
-            {tr('Activer la grille modulaire Switchology', 'Enable Switchology modular grid')}
-          </label>
-
-          {plate.gridEnabled && (
-            <div className="field-grid" style={{ marginTop: 6 }}>
-              <div className="field">
-                <label>{tr('Colonnes', 'Columns')}</label>
-                <NumberInput
-                  step={1}
-                  min={1}
-                  max={10}
-                  value={plate.cols}
-                  onChange={(v) => store.updatePlate({ cols: Math.round(v) })}
-                />
-              </div>
-              <div className="field">
-                <label>{tr('Lignes', 'Rows')}</label>
-                <NumberInput
-                  step={1}
-                  min={1}
-                  max={8}
-                  value={plate.rows}
-                  onChange={(v) => store.updatePlate({ rows: Math.round(v) })}
-                />
-              </div>
-              <div className="field">
-                <label>{tr('Pas X (mm)', 'Pitch X (mm)')}</label>
-                <NumberInput
-                  step={0.1}
-                  min={15}
-                  max={60}
-                  value={plate.cellWidth}
-                  onChange={(v) => store.updatePlate({ cellWidth: v })}
-                />
-              </div>
-              <div className="field">
-                <label>{tr('Pas Y (mm)', 'Pitch Y (mm)')}</label>
-                <NumberInput
-                  step={0.1}
-                  min={15}
-                  max={60}
-                  value={plate.cellHeight}
-                  onChange={(v) => store.updatePlate({ cellHeight: v })}
-                />
-              </div>
+          <div className="field-grid" style={{ marginTop: 6 }}>
+            <div className="field">
+              <label>{tr('Colonnes', 'Columns')}</label>
+              <NumberInput
+                step={1}
+                min={1}
+                max={10}
+                value={plate.cols}
+                onChange={(v) => store.updatePlate({ cols: Math.round(v) })}
+              />
             </div>
-          )}
+            <div className="field">
+              <label>{tr('Lignes', 'Rows')}</label>
+              <NumberInput
+                step={1}
+                min={1}
+                max={8}
+                value={plate.rows}
+                onChange={(v) => store.updatePlate({ rows: Math.round(v) })}
+              />
+            </div>
+            <div className="field">
+              <label>{tr('Pas X (mm)', 'Pitch X (mm)')}</label>
+              <NumberInput
+                step={0.1}
+                min={15}
+                max={60}
+                value={plate.cellWidth}
+                onChange={(v) => store.updatePlate({ cellWidth: v })}
+              />
+            </div>
+            <div className="field">
+              <label>{tr('Pas Y (mm)', 'Pitch Y (mm)')}</label>
+              <NumberInput
+                step={0.1}
+                min={15}
+                max={60}
+                value={plate.cellHeight}
+                onChange={(v) => store.updatePlate({ cellHeight: v })}
+              />
+            </div>
+          </div>
 
           <div className="field" style={{ marginTop: 8 }}>
             <label>
@@ -347,7 +338,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <div
                   key={m.id}
                   className={`module-card ${activeModuleTool === m.id ? 'active' : ''}`}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 9, cursor: 'grab' }}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('application/x-faceplate-module', m.id);
+                    e.dataTransfer.setData('text/plain', m.id);
+                    e.dataTransfer.effectAllowed = 'copy';
+                    onSelectModuleTool(m.id);
+                    onCatalogDragChange?.(m.id);
+                  }}
+                  onDragEnd={() => onCatalogDragChange?.(null)}
                   onClick={() =>
                     onSelectModuleTool(activeModuleTool === m.id ? null : m.id)
                   }
@@ -380,7 +380,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       <button
                         className="btn btn-sm"
                         style={{ padding: '2px 5px', fontSize: 10.5, flexShrink: 0 }}
-                        title={tr('Ajouter en placement libre au centre', 'Add free-positioned at center')}
+                        title={tr(
+                          'Ajouter sur le premier emplacement libre de la grille',
+                          'Add to the first free grid slot'
+                        )}
                         onClick={(e) => {
                           e.stopPropagation();
                           store.addFreeModule(m.id);

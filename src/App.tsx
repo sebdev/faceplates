@@ -20,6 +20,7 @@ export const App: React.FC = () => {
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [referenceModuleId, setReferenceModuleId] = useState<string | null>(null);
   const [pickingModuleTarget, setPickingModuleTarget] = useState(false);
+  const [draggingCatalogModuleId, setDraggingCatalogModuleId] = useState<string | null>(null);
 
   useEffect(() => {
     setPickingModuleTarget(false);
@@ -110,6 +111,7 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           activeModuleTool={activeModuleTool}
           onSelectModuleTool={setActiveModuleTool}
+          onCatalogDragChange={setDraggingCatalogModuleId}
         />
 
         {activeTab === 'preview3d' ? (
@@ -119,6 +121,8 @@ export const App: React.FC = () => {
             store={store}
             activeTab={activeTab}
             activeModuleTool={activeModuleTool}
+            draggingCatalogModuleId={draggingCatalogModuleId}
+            onClearCatalogDrag={() => setDraggingCatalogModuleId(null)}
             magnetDiagnostics={magnetDiagnostics}
             fontsLoaded={fontsLoaded}
             referenceModuleId={referenceModuleId}

@@ -338,18 +338,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
             </select>
           </div>
 
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={selectedModule.gridLocked}
-              onChange={(e) =>
-                store.updateModule(selectedModule.id, { gridLocked: e.target.checked })
-              }
-            />
-            {tr('Verrouillé sur la grille Switchology', 'Locked to Switchology grid')}
-          </label>
-
-          {selectedModule.gridLocked ? (() => {
+          {(() => {
             const { colSpan, rowSpan } = getModuleSpan(selectedModule.moduleId, selectedModule.rotation);
             const maxCol = Math.max(1, project.plate.cols - colSpan + 1);
             const maxRow = Math.max(1, project.plate.rows - rowSpan + 1);
@@ -391,34 +380,7 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
               </div>
             );
-          })() : (
-            <div className="field-grid" style={{ marginTop: 6 }}>
-              <div className="field">
-                <label>{tr('Centre X (mm)', 'Center X (mm)')}</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  className="input"
-                  value={selectedModule.x}
-                  onChange={(e) =>
-                    store.updateModule(selectedModule.id, { x: Number(e.target.value) })
-                  }
-                />
-              </div>
-              <div className="field">
-                <label>{tr('Centre Y (mm)', 'Center Y (mm)')}</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  className="input"
-                  value={selectedModule.y}
-                  onChange={(e) =>
-                    store.updateModule(selectedModule.id, { y: Number(e.target.value) })
-                  }
-                />
-              </div>
-            </div>
-          )}
+          })()}
 
           <div className="field" style={{ marginTop: 8 }}>
             <label>{tr('Orientation', 'Rotation')}</label>

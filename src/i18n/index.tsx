@@ -196,8 +196,6 @@ export const ICON_EN: Record<string, string> = {
 
 export const PRESET_EN: Record<string, string> = {
   'switchology-3x5': 'Switchology Base 3×5',
-  'switchology-3x6': 'Switchology Extended 3×6',
-  'compact-2x4': 'Compact 2×4',
   'diy-custom': 'DIY Custom Enclosure',
 };
 
