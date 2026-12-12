@@ -1049,6 +1049,59 @@ export const Canvas2D: React.FC<Canvas2DProps> = ({
                   <line x1={mod.x} y1={mod.y - 1.5} x2={mod.x} y2={mod.y + 1.5} stroke="#38bdf8" strokeWidth="0.25" opacity="0.6" />
                 </g>
               )}
+
+              {/* Filigrane diagonal "NON TESTÉ / UNTESTED" uniquement en vue 1. Modules */}
+              {activeTab === 'builder' && def.verified === false && (() => {
+                const span = getModuleSpan(mod.moduleId, mod.rotation);
+                const spanW = span.colSpan * plate.cellWidth;
+                const spanH = span.rowSpan * plate.cellHeight;
+                const diag = Math.hypot(spanW, spanH);
+                const fontSize = Math.min(spanW, spanH) >= 60 ? 5.6 : 4.2;
+                const bandH = fontSize * 1.75;
+                const clipId = `untested-clip-${mod.id}`;
+                return (
+                  <g transform={`translate(${mod.x} ${mod.y})`} pointerEvents="none">
+                    <defs>
+                      <clipPath id={clipId}>
+                        <rect
+                          x={-spanW / 2 + 0.6}
+                          y={-spanH / 2 + 0.6}
+                          width={spanW - 1.2}
+                          height={spanH - 1.2}
+                          rx={2.2}
+                        />
+                      </clipPath>
+                    </defs>
+                    <g clipPath={`url(#${clipId})`} transform="rotate(-32)">
+                      <rect
+                        x={-diag}
+                        y={-bandH / 2}
+                        width={diag * 2}
+                        height={bandH}
+                        fill="rgba(245, 158, 11, 0.16)"
+                        stroke="rgba(245, 158, 11, 0.58)"
+                        strokeWidth={0.32}
+                      />
+                      <text
+                        x={0}
+                        y={0}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize={fontSize}
+                        fontWeight={800}
+                        letterSpacing="0.55"
+                        fill="#fbbf24"
+                        fillOpacity={0.86}
+                        stroke="#090d14"
+                        strokeWidth={0.65}
+                        paintOrder="stroke"
+                      >
+                        {tr('NON TESTÉ', 'UNTESTED')}
+                      </text>
+                    </g>
+                  </g>
+                );
+              })()}
             </g>
           );
         })}

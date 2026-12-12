@@ -345,13 +345,22 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           <div className="module-list">
             {filtered.map((m) => {
               const isMulti = m.colSpan > 1 || m.rowSpan > 1;
+              const isUnverified = m.verified === false;
               const slotCount = m.colSpan * m.rowSpan;
               const mText = getModuleText(m.id, m, locale);
               return (
                 <div
                   key={m.id}
-                  className={`module-card ${activeModuleTool === m.id ? 'active' : ''}`}
+                  className={`module-card ${activeModuleTool === m.id ? 'active' : ''} ${isUnverified ? 'unverified' : ''}`}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 9, cursor: 'grab' }}
+                  title={
+                    isUnverified
+                      ? tr(
+                          'Module non testé : dimensions pas encore validées par impression réelle',
+                          'Untested module: dimensions not yet verified on real hardware'
+                        )
+                      : undefined
+                  }
                   draggable
                   onDragStart={(e) => {
                     e.dataTransfer.setData('application/x-faceplate-module', m.id);
@@ -365,6 +374,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     onSelectModuleTool(activeModuleTool === m.id ? null : m.id)
                   }
                 >
+                  {isUnverified && (
+                    <div className="module-card-watermark" aria-hidden="true">
+                      <span>{tr('NON TESTÉ', 'UNTESTED')}</span>
+                    </div>
+                  )}
                   <ModuleThumbnail moduleId={m.id} />
                   <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <div className="module-card-title" style={{ gap: 4 }}>

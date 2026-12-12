@@ -70,6 +70,7 @@ export interface ModuleDefinition {
   description: string;
   colSpan: number;
   rowSpan: number;
+  verified?: boolean; // false si les cotes du module n'ont pas encore été validées sur matériel réel
   cutouts: CutoutShape[];
   guides: VisualGuide[]; // encombrement visuel (capuchon, écrou, bouton) non découpé
 }

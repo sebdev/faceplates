@@ -42,6 +42,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: 'Interrupteur avec capot de sécurité aviation — découpe 17.5 × 28.0 mm',
     colSpan: 1,
     rowSpan: 1,
+    verified: false,
     cutouts: [{ kind: 'rect', dx: 0, dy: -0.5, width: 17.5, height: 28.0, radius: 2.5 }],
     guides: [{ kind: 'rect', dx: 0, dy: -0.5, width: 18.5, height: 29, label: 'Capot' }],
   },
@@ -53,6 +54,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '1 gros bouton carré Switchology rétroéclairé vert — découpe 16.6 × 16.6 mm',
     colSpan: 1,
     rowSpan: 1,
+    verified: false,
     cutouts: [{ kind: 'rect', dx: 0, dy: 0, width: 16.6, height: 16.6, radius: 1.4 }],
     guides: [{ kind: 'rect', dx: 0, dy: 0, width: 17.4, height: 17.4, label: 'Keycap' }],
   },
@@ -64,6 +66,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '3 gros boutons carrés sur 2 emplacements (1×2) — découpes 3× 16.6 × 16.6 mm',
     colSpan: 1,
     rowSpan: 2,
+    verified: false,
     cutouts: [
       { kind: 'rect', dx: 0, dy: -19, width: 16.6, height: 16.6, radius: 1.4 },
       { kind: 'rect', dx: 0, dy: 0, width: 16.6, height: 16.6, radius: 1.4 },
@@ -83,6 +86,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '9 gros boutons carrés sur 4 emplacements (2×2) — découpes 9× 16.6 × 16.6 mm',
     colSpan: 2,
     rowSpan: 2,
+    verified: false,
     cutouts: [-19, 0, 19].flatMap((dy) =>
       [-19, 0, 19].map((dx) => ({
         kind: 'rect' as const,
@@ -103,6 +107,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '1 petit bouton carré (9×9 mm, grille 17.5 mm) — découpe 10.6 × 10.6 mm',
     colSpan: 1,
     rowSpan: 1,
+    verified: false,
     cutouts: [{ kind: 'rect', dx: -8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 }],
     guides: [{ kind: 'rect', dx: -8.75, dy: -8.75, width: 11.4, height: 11.4 }],
   },
@@ -114,6 +119,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '2 petits boutons carrés (9×9 mm, entraxe 17.5 mm) — découpes 2× 10.6 × 10.6 mm',
     colSpan: 1,
     rowSpan: 1,
+    verified: false,
     cutouts: [
       { kind: 'rect', dx: -8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 },
       { kind: 'rect', dx: 8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 },
@@ -131,6 +137,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '3 petits boutons carrés (9×9 mm, entraxe 17.5 mm) en L — découpes 3× 10.6 × 10.6 mm',
     colSpan: 1,
     rowSpan: 1,
+    verified: false,
     cutouts: [
       { kind: 'rect', dx: -8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 },
       { kind: 'rect', dx: 8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 },
@@ -150,6 +157,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '4 petits boutons carrés (9×9 mm, entraxe 17.5 mm) en 2×2 — découpes 4× 10.6 × 10.6 mm',
     colSpan: 1,
     rowSpan: 1,
+    verified: false,
     cutouts: [
       { kind: 'rect', dx: -8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 },
       { kind: 'rect', dx: 8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 },
@@ -246,6 +254,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: 'Mini-joystick analogique proportionnel X/Y — découpe Ø 24.8 mm (débattement libre)',
     colSpan: 1,
     rowSpan: 1,
+    verified: false,
     cutouts: [{ kind: 'circle', dx: 0, dy: 0, diameter: 24.8 }],
     guides: [{ kind: 'circle', dx: 0, dy: 0, width: 26.0, label: 'Débattement' }],
   },
@@ -257,6 +266,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: 'Module levier Switchology sur 2 emplacements (1×2) — découpe rectangulaire 10.0 × 37.0 mm',
     colSpan: 1,
     rowSpan: 2,
+    verified: false,
     cutouts: [{ kind: 'rect', dx: 0, dy: 0, width: 10.0, height: 37.0, radius: 0.4 }],
     guides: [{ kind: 'rect', dx: 0, dy: 0, width: 16, height: 42, label: 'Levier' }],
   },
@@ -268,6 +278,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: 'Potentiomètre linéaire longue course sur 3 emplacements (1×3) — fente 5.5 × 77 mm',
     colSpan: 1,
     rowSpan: 3,
+    verified: false,
     cutouts: [{ kind: 'slot', dx: 0, dy: 0, width: 5.5, height: 77 }],
     guides: [{ kind: 'rect', dx: 0, dy: 0, width: 14, height: 86 }],
   },

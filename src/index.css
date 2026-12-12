@@ -432,6 +432,8 @@ body,
 }
 
 .module-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -443,6 +445,36 @@ body,
   color: var(--text-main);
   cursor: pointer;
   transition: all 0.14s ease;
+}
+
+.module-card.unverified {
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+.module-card-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.module-card-watermark span {
+  transform: rotate(-16deg);
+  padding: 1px 28px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(251, 191, 36, 0.72);
+  background: rgba(245, 158, 11, 0.13);
+  border-top: 1px solid rgba(245, 158, 11, 0.35);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+  text-shadow: 0 1px 3px rgba(8, 12, 18, 0.9);
+  white-space: nowrap;
 }
 
 .module-card:hover {
