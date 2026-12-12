@@ -31,6 +31,7 @@ interface LeftSidebarProps {
   activeModuleTool: string | null;
   onSelectModuleTool: (id: string | null) => void;
   onCatalogDragChange?: (moduleId: string | null) => void;
+  advancedMode: boolean;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -39,6 +40,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   activeModuleTool,
   onSelectModuleTool,
   onCatalogDragChange,
+  advancedMode,
 }) => {
   const { locale, tr } = useI18n();
   const { project } = store;
@@ -141,29 +143,36 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       <aside className="sidebar-left">
         <div className="panel-section">
           <h3 className="panel-title">
-            <span>{tr('Boîtier & Dimensions (mm)', 'Enclosure & Dimensions (mm)')}</span>
+            <span>
+              {advancedMode
+                ? tr('Boîtier & Dimensions (mm)', 'Enclosure & Dimensions (mm)')
+                : tr('Orientation du Boîtier', 'Enclosure Orientation')}
+            </span>
             <span className="badge">
               {plate.height > plate.width ? tr('Portrait', 'Portrait') : tr('Paysage', 'Landscape')}
             </span>
           </h3>
-          <div className="field">
-            <label>{tr('Préréglage de boîtier', 'Enclosure Preset')}</label>
-            <select
-              className="select"
-              value={plate.presetId}
-              onChange={(e) => store.applyPlatePreset(e.target.value)}
-            >
-              {PLATE_PRESETS.map((pr) => (
-                <option key={pr.id} value={pr.id}>
-                  {getPresetLabel(pr.id, pr.name, locale)}
-                </option>
-              ))}
-            </select>
-          </div>
+
+          {advancedMode && (
+            <div className="field">
+              <label>{tr('Préréglage de boîtier', 'Enclosure Preset')}</label>
+              <select
+                className="select"
+                value={plate.presetId}
+                onChange={(e) => store.applyPlatePreset(e.target.value)}
+              >
+                {PLATE_PRESETS.map((pr) => (
+                  <option key={pr.id} value={pr.id}>
+                    {getPresetLabel(pr.id, pr.name, locale)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <button
             className="btn btn-full"
-            style={{ marginBottom: 10 }}
+            style={{ marginBottom: advancedMode ? 10 : 0 }}
             onClick={store.rotatePlate90}
             title={tr(
               'Basculer la plaque à 90° entre orientation Paysage et Portrait (grille, modules et aimants inclus)',
@@ -174,106 +183,110 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             {tr('Pivoter la plaque à 90°', 'Rotate plate 90°')} ({plate.width}×{plate.height} → {plate.height}×{plate.width})
           </button>
 
-          <div className="field-grid">
-            <div className="field">
-              <label>{tr('Largeur (mm)', 'Width (mm)')}</label>
-              <NumberInput
-                step={0.5}
-                min={30}
-                max={400}
-                value={plate.width}
-                onChange={(v) => store.updatePlate({ width: v })}
-              />
-            </div>
-            <div className="field">
-              <label>{tr('Hauteur (mm)', 'Height (mm)')}</label>
-              <NumberInput
-                step={0.5}
-                min={30}
-                max={300}
-                value={plate.height}
-                onChange={(v) => store.updatePlate({ height: v })}
-              />
-            </div>
-            <div className="field">
-              <label>{tr('Épaisseur (mm)', 'Thickness (mm)')}</label>
-              <NumberInput
-                step={0.1}
-                min={1}
-                max={8}
-                value={plate.thickness}
-                onChange={(v) => store.updatePlate({ thickness: v })}
-              />
-            </div>
-            <div className="field">
-              <label>{tr('Coins arrondis', 'Corner Radius')}</label>
-              <NumberInput
-                step={0.5}
-                min={0}
-                max={20}
-                value={plate.cornerRadius}
-                onChange={(v) => store.updatePlate({ cornerRadius: v })}
-              />
-            </div>
-          </div>
+          {advancedMode && (
+            <>
+              <div className="field-grid">
+                <div className="field">
+                  <label>{tr('Largeur (mm)', 'Width (mm)')}</label>
+                  <NumberInput
+                    step={0.5}
+                    min={30}
+                    max={400}
+                    value={plate.width}
+                    onChange={(v) => store.updatePlate({ width: v })}
+                  />
+                </div>
+                <div className="field">
+                  <label>{tr('Hauteur (mm)', 'Height (mm)')}</label>
+                  <NumberInput
+                    step={0.5}
+                    min={30}
+                    max={300}
+                    value={plate.height}
+                    onChange={(v) => store.updatePlate({ height: v })}
+                  />
+                </div>
+                <div className="field">
+                  <label>{tr('Épaisseur (mm)', 'Thickness (mm)')}</label>
+                  <NumberInput
+                    step={0.1}
+                    min={1}
+                    max={8}
+                    value={plate.thickness}
+                    onChange={(v) => store.updatePlate({ thickness: v })}
+                  />
+                </div>
+                <div className="field">
+                  <label>{tr('Coins arrondis', 'Corner Radius')}</label>
+                  <NumberInput
+                    step={0.5}
+                    min={0}
+                    max={20}
+                    value={plate.cornerRadius}
+                    onChange={(v) => store.updatePlate({ cornerRadius: v })}
+                  />
+                </div>
+              </div>
 
-          <div className="field-grid" style={{ marginTop: 6 }}>
-            <div className="field">
-              <label>{tr('Colonnes', 'Columns')}</label>
-              <NumberInput
-                step={1}
-                min={1}
-                max={10}
-                value={plate.cols}
-                onChange={(v) => store.updatePlate({ cols: Math.round(v) })}
-              />
-            </div>
-            <div className="field">
-              <label>{tr('Lignes', 'Rows')}</label>
-              <NumberInput
-                step={1}
-                min={1}
-                max={8}
-                value={plate.rows}
-                onChange={(v) => store.updatePlate({ rows: Math.round(v) })}
-              />
-            </div>
-            <div className="field">
-              <label>{tr('Pas X (mm)', 'Pitch X (mm)')}</label>
-              <NumberInput
-                step={0.1}
-                min={15}
-                max={60}
-                value={plate.cellWidth}
-                onChange={(v) => store.updatePlate({ cellWidth: v })}
-              />
-            </div>
-            <div className="field">
-              <label>{tr('Pas Y (mm)', 'Pitch Y (mm)')}</label>
-              <NumberInput
-                step={0.1}
-                min={15}
-                max={60}
-                value={plate.cellHeight}
-                onChange={(v) => store.updatePlate({ cellHeight: v })}
-              />
-            </div>
-          </div>
+              <div className="field-grid" style={{ marginTop: 6 }}>
+                <div className="field">
+                  <label>{tr('Colonnes', 'Columns')}</label>
+                  <NumberInput
+                    step={1}
+                    min={1}
+                    max={10}
+                    value={plate.cols}
+                    onChange={(v) => store.updatePlate({ cols: Math.round(v) })}
+                  />
+                </div>
+                <div className="field">
+                  <label>{tr('Lignes', 'Rows')}</label>
+                  <NumberInput
+                    step={1}
+                    min={1}
+                    max={8}
+                    value={plate.rows}
+                    onChange={(v) => store.updatePlate({ rows: Math.round(v) })}
+                  />
+                </div>
+                <div className="field">
+                  <label>{tr('Pas X (mm)', 'Pitch X (mm)')}</label>
+                  <NumberInput
+                    step={0.1}
+                    min={15}
+                    max={60}
+                    value={plate.cellWidth}
+                    onChange={(v) => store.updatePlate({ cellWidth: v })}
+                  />
+                </div>
+                <div className="field">
+                  <label>{tr('Pas Y (mm)', 'Pitch Y (mm)')}</label>
+                  <NumberInput
+                    step={0.1}
+                    min={15}
+                    max={60}
+                    value={plate.cellHeight}
+                    onChange={(v) => store.updatePlate({ cellHeight: v })}
+                  />
+                </div>
+              </div>
 
-          <div className="field" style={{ marginTop: 8 }}>
-            <label>
-              {tr('Tolérance découpes 3D (mm)', '3D Cutout Tolerance (mm)')}
-              <span className="badge">+{plate.printTolerance} mm</span>
-            </label>
-            <input
-              type="range"
-              min="0"
-              max="2.0"
-              step="0.05"
-              value={plate.printTolerance}
-              onChange={(e) => store.updatePlate({ printTolerance: Number(e.target.value) })}
-            />
-          </div>
+              <div className="field" style={{ marginTop: 8 }}>
+                <label>
+                  {tr('Tolérance découpes 3D (mm)', '3D Cutout Tolerance (mm)')}
+                  <span className="badge">+{plate.printTolerance} mm</span>
+                </label>
+                <input
+                  type="range"
+                  min="0"
+                  max="2.0"
+                  step="0.05"
+                  value={plate.printTolerance}
+                  onChange={(e) => store.updatePlate({ printTolerance: Number(e.target.value) })}
+                />
+              </div>
+            </>
+          )}
         </div>
 
         <div className="panel-section" style={{ flex: 1 }}>
@@ -363,11 +376,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                         style={
                           isMulti
                             ? {
-                                background: 'rgba(245, 158, 11, 0.16)',
-                                borderColor: 'rgba(245, 158, 11, 0.45)',
-                                color: '#fbbf24',
-                                flexShrink: 0,
-                              }
+                              background: 'rgba(245, 158, 11, 0.16)',
+                              borderColor: 'rgba(245, 158, 11, 0.45)',
+                              color: '#fbbf24',
+                              flexShrink: 0,
+                            }
                             : { flexShrink: 0 }
                         }
                         title={tr(
@@ -561,19 +574,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
           {isThrough ? (
             <>
-              <div className="field">
-                <label>{tr('Ø Trous collerettes (mm)', 'Collar Hole Ø (mm)')}</label>
-                <NumberInput
-                  step={0.1}
-                  min={4}
-                  max={14}
-                  value={cbDia}
-                  onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
-                />
-              </div>
+              {advancedMode && (
+                <div className="field">
+                  <label>{tr('Ø Trous collerettes (mm)', 'Collar Hole Ø (mm)')}</label>
+                  <NumberInput
+                    step={0.1}
+                    min={4}
+                    max={14}
+                    value={cbDia}
+                    onChange={(v) => store.updateMagnetDefaults({ counterboreDiameter: v }, true)}
+                  />
+                </div>
+              )}
 
               {plate.gridEnabled && (
-                <label className="checkbox-row" style={{ marginTop: 8 }}>
+                <label className="checkbox-row" style={{ marginTop: advancedMode ? 8 : 0 }}>
                   <input
                     type="checkbox"
                     checked={magnetDefaults.perimeterCounterbores !== false}
@@ -632,30 +647,34 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </div>
               </div>
 
-              <div className="field-grid" style={{ marginTop: 6 }}>
-                <div className="field">
-                  <label>{tr('Jeu XY (+mm)', 'XY Clearance (+mm)')}</label>
-                  <NumberInput
-                    step={0.05}
-                    min={0}
-                    max={1.2}
-                    value={magnetDefaults.xyClearance}
-                    onChange={(v) => store.updateMagnetDefaults({ xyClearance: v }, true)}
-                  />
+              {(advancedMode || !magnetDefaults.counterboreEnabled) && (
+                <div className="field-grid" style={{ marginTop: 6 }}>
+                  {advancedMode && (
+                    <div className="field">
+                      <label>{tr('Jeu XY (+mm)', 'XY Clearance (+mm)')}</label>
+                      <NumberInput
+                        step={0.05}
+                        min={0}
+                        max={1.2}
+                        value={magnetDefaults.xyClearance}
+                        onChange={(v) => store.updateMagnetDefaults({ xyClearance: v }, true)}
+                      />
+                    </div>
+                  )}
+                  {!magnetDefaults.counterboreEnabled && (
+                    <div className="field">
+                      <label>{tr('Jeu Prof. (+mm)', 'Depth Clear. (+mm)')}</label>
+                      <NumberInput
+                        step={0.05}
+                        min={0}
+                        max={0.8}
+                        value={magnetDefaults.depthClearance}
+                        onChange={(v) => store.updateMagnetDefaults({ depthClearance: v }, true)}
+                      />
+                    </div>
+                  )}
                 </div>
-                {!magnetDefaults.counterboreEnabled && (
-                  <div className="field">
-                    <label>{tr('Jeu Prof. (+mm)', 'Depth Clear. (+mm)')}</label>
-                    <NumberInput
-                      step={0.05}
-                      min={0}
-                      max={0.8}
-                      value={magnetDefaults.depthClearance}
-                      onChange={(v) => store.updateMagnetDefaults({ depthClearance: v }, true)}
-                    />
-                  </div>
-                )}
-              </div>
+              )}
 
               <div
                 style={{
@@ -713,30 +732,34 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       </label>
                     )}
                     <div className="field-grid">
-                      <div className="field">
-                        <label>{tr('Ø Lamage (mm)', 'Counterbore Ø (mm)')}</label>
-                        <NumberInput
-                          step={0.1}
-                          min={4}
-                          max={14}
-                          value={cbDia}
-                          onChange={(v) =>
-                            store.updateMagnetDefaults({ counterboreDiameter: v }, true)
-                          }
-                        />
-                      </div>
-                      <div className="field">
-                        <label>{tr('Prof. Lamage (mm)', 'Counterbore Depth (mm)')}</label>
-                        <NumberInput
-                          step={0.05}
-                          min={0.2}
-                          max={3}
-                          value={magnetDefaults.counterboreDepth ?? 1.4}
-                          onChange={(v) =>
-                            store.updateMagnetDefaults({ counterboreDepth: v }, true)
-                          }
-                        />
-                      </div>
+                      {advancedMode && (
+                        <>
+                          <div className="field">
+                            <label>{tr('Ø Lamage (mm)', 'Counterbore Ø (mm)')}</label>
+                            <NumberInput
+                              step={0.1}
+                              min={4}
+                              max={14}
+                              value={cbDia}
+                              onChange={(v) =>
+                                store.updateMagnetDefaults({ counterboreDiameter: v }, true)
+                              }
+                            />
+                          </div>
+                          <div className="field">
+                            <label>{tr('Prof. Lamage (mm)', 'Counterbore Depth (mm)')}</label>
+                            <NumberInput
+                              step={0.05}
+                              min={0.2}
+                              max={3}
+                              value={magnetDefaults.counterboreDepth ?? 1.4}
+                              onChange={(v) =>
+                                store.updateMagnetDefaults({ counterboreDepth: v }, true)
+                              }
+                            />
+                          </div>
+                        </>
+                      )}
                       <div className="field">
                         <label>{tr('Appui aimant (mm)', 'Magnet Seat (mm)')}</label>
                         <NumberInput
@@ -761,23 +784,25 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           }
                         />
                       </div>
-                      <div className="field" style={{ gridColumn: '1 / -1' }}>
-                        <label>
-                          {tr(
-                            'Paroi coupelle vers l’extérieur (mm)',
-                            'Outer Cup Wall Thickness (mm)'
-                          )}
-                        </label>
-                        <NumberInput
-                          step={0.1}
-                          min={0.4}
-                          max={3.0}
-                          value={magnetDefaults.magnetCupWall ?? 1.4}
-                          onChange={(v) =>
-                            store.updateMagnetDefaults({ magnetCupWall: v }, true)
-                          }
-                        />
-                      </div>
+                      {advancedMode && (
+                        <div className="field" style={{ gridColumn: '1 / -1' }}>
+                          <label>
+                            {tr(
+                              'Paroi coupelle vers l’extérieur (mm)',
+                              'Outer Cup Wall Thickness (mm)'
+                            )}
+                          </label>
+                          <NumberInput
+                            step={0.1}
+                            min={0.4}
+                            max={3.0}
+                            value={magnetDefaults.magnetCupWall ?? 1.4}
+                            onChange={(v) =>
+                              store.updateMagnetDefaults({ magnetCupWall: v }, true)
+                            }
+                          />
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
@@ -824,13 +849,13 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             ? tr('affleure au dos (0.00 mm)', 'flush with back (0.00 mm)')
                             : flushOffset > 0
                               ? tr(
-                                  `dépasse de +${flushOffset.toFixed(2)} mm`,
-                                  `protrudes by +${flushOffset.toFixed(2)} mm`
-                                )
+                                `dépasse de +${flushOffset.toFixed(2)} mm`,
+                                `protrudes by +${flushOffset.toFixed(2)} mm`
+                              )
                               : tr(
-                                  `en retrait de ${Math.abs(flushOffset).toFixed(2)} mm`,
-                                  `recessed by ${Math.abs(flushOffset).toFixed(2)} mm`
-                                )}
+                                `en retrait de ${Math.abs(flushOffset).toFixed(2)} mm`,
+                                `recessed by ${Math.abs(flushOffset).toFixed(2)} mm`
+                              )}
                         </strong>
                         .
                         <br />
@@ -916,52 +941,56 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </select>
         </div>
 
-        <div className="field">
-          <label>
-            {plate.markingMode === 'emboss'
-              ? tr('Hauteur de relief (mm)', 'Relief Height (mm)')
-              : tr('Profondeur de gravure / inlay (mm)', 'Engraving / Inlay Depth (mm)')}
-            <span className="badge">{plate.markingDepth.toFixed(2)} mm</span>
-          </label>
-          <input
-            type="range"
-            min="0.2"
-            max="1.2"
-            step="0.05"
-            value={plate.markingDepth}
-            onChange={(e) => store.updatePlate({ markingDepth: Number(e.target.value) })}
-          />
-        </div>
+        {advancedMode && (
+          <>
+            <div className="field">
+              <label>
+                {plate.markingMode === 'emboss'
+                  ? tr('Hauteur de relief (mm)', 'Relief Height (mm)')
+                  : tr('Profondeur de gravure / inlay (mm)', 'Engraving / Inlay Depth (mm)')}
+                <span className="badge">{plate.markingDepth.toFixed(2)} mm</span>
+              </label>
+              <input
+                type="range"
+                min="0.2"
+                max="1.2"
+                step="0.05"
+                value={plate.markingDepth}
+                onChange={(e) => store.updatePlate({ markingDepth: Number(e.target.value) })}
+              />
+            </div>
 
-        <div className="field">
-          <label>
-            {tr('Épaisseur totale plaque (mm)', 'Total Plate Thickness (mm)')}
-            <span className="badge">{plate.thickness.toFixed(1)} mm</span>
-          </label>
-          <input
-            type="range"
-            min="1.4"
-            max="5.0"
-            step="0.1"
-            value={plate.thickness}
-            onChange={(e) => store.updatePlate({ thickness: Number(e.target.value) })}
-          />
-        </div>
+            <div className="field">
+              <label>
+                {tr('Épaisseur totale plaque (mm)', 'Total Plate Thickness (mm)')}
+                <span className="badge">{plate.thickness.toFixed(1)} mm</span>
+              </label>
+              <input
+                type="range"
+                min="1.4"
+                max="5.0"
+                step="0.1"
+                value={plate.thickness}
+                onChange={(e) => store.updatePlate({ thickness: Number(e.target.value) })}
+              />
+            </div>
 
-        <div className="field">
-          <label>
-            {tr('Chanfrein périphérique (mm)', 'Edge Chamfer / Bevel (mm)')}
-            <span className="badge">{plate.bevelSize.toFixed(1)} mm</span>
-          </label>
-          <input
-            type="range"
-            min="0"
-            max="1.2"
-            step="0.1"
-            value={plate.bevelSize}
-            onChange={(e) => store.updatePlate({ bevelSize: Number(e.target.value) })}
-          />
-        </div>
+            <div className="field">
+              <label>
+                {tr('Chanfrein périphérique (mm)', 'Edge Chamfer / Bevel (mm)')}
+                <span className="badge">{plate.bevelSize.toFixed(1)} mm</span>
+              </label>
+              <input
+                type="range"
+                min="0"
+                max="1.2"
+                step="0.1"
+                value={plate.bevelSize}
+                onChange={(e) => store.updatePlate({ bevelSize: Number(e.target.value) })}
+              />
+            </div>
+          </>
+        )}
 
         <label className="checkbox-row" style={{ marginTop: 8 }}>
           <input

@@ -25,6 +25,8 @@ interface TopBarProps {
   onOpenLibrary: () => void;
   onOpenExport: () => void;
   magnetErrorCount: number;
+  advancedMode: boolean;
+  onToggleAdvancedMode: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -34,6 +36,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenLibrary,
   onOpenExport,
   magnetErrorCount,
+  advancedMode,
+  onToggleAdvancedMode,
 }) => {
   const { locale, toggleLocale, tr } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -134,6 +138,23 @@ export const TopBar: React.FC<TopBarProps> = ({
       </nav>
 
       <div className="topbar-right">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={advancedMode}
+          className={`mode-switch ${advancedMode ? 'active' : ''}`}
+          onClick={onToggleAdvancedMode}
+          title={tr(
+            advancedMode ? 'Désactiver le mode avancé' : 'Activer le mode avancé',
+            advancedMode ? 'Disable advanced mode' : 'Enable advanced mode'
+          )}
+        >
+          <span>{tr('Avancé', 'Advanced')}</span>
+          <span className="mode-switch-track" aria-hidden="true">
+            <span className="mode-switch-thumb" />
+          </span>
+        </button>
+
         <button
           className="btn btn-sm"
           onClick={toggleLocale}

@@ -21,6 +21,21 @@ export const App: React.FC = () => {
   const [referenceModuleId, setReferenceModuleId] = useState<string | null>(null);
   const [pickingModuleTarget, setPickingModuleTarget] = useState(false);
   const [draggingCatalogModuleId, setDraggingCatalogModuleId] = useState<string | null>(null);
+  const [advancedMode, setAdvancedMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('faceplate_studio_advanced_mode_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('faceplate_studio_advanced_mode_v1', String(advancedMode));
+    } catch {
+      // ignore storage error
+    }
+  }, [advancedMode]);
 
   useEffect(() => {
     setPickingModuleTarget(false);
@@ -103,6 +118,8 @@ export const App: React.FC = () => {
         onOpenLibrary={() => setLibraryOpen(true)}
         onOpenExport={() => setExportOpen(true)}
         magnetErrorCount={magnetErrorCount}
+        advancedMode={advancedMode}
+        onToggleAdvancedMode={() => setAdvancedMode((v) => !v)}
       />
 
       <main className="workspace">
@@ -112,6 +129,7 @@ export const App: React.FC = () => {
           activeModuleTool={activeModuleTool}
           onSelectModuleTool={setActiveModuleTool}
           onCatalogDragChange={setDraggingCatalogModuleId}
+          advancedMode={advancedMode}
         />
 
         {activeTab === 'preview3d' ? (
