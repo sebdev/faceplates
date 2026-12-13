@@ -1522,6 +1522,23 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
           </div>
         </div>
       </div>
+
+      <div
+        style={{
+          marginTop: 'auto',
+          padding: '6px 12px',
+          borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+          fontSize: 10,
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+          color: 'var(--text-muted)',
+          opacity: 0.65,
+          textAlign: 'right',
+          userSelect: 'text',
+        }}
+        title={`v${__APP_VERSION__} — Build #${__BUILD_NUMBER__} (${__BUILD_COMMIT__}) — ${__BUILD_DATE__}`}
+      >
+        build #{__BUILD_NUMBER__} · {__BUILD_COMMIT__}
+      </div>
     </aside>
   );
 };

@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Récupération du dépôt
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configuration de Node.js
         uses: actions/setup-node@v4

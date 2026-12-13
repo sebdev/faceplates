@@ -157,7 +157,6 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '4 petits boutons carrés (9×9 mm, entraxe 17.5 mm) en 2×2 — découpes 4× 10.6 × 10.6 mm',
     colSpan: 1,
     rowSpan: 1,
-    verified: false,
     cutouts: [
       { kind: 'rect', dx: -8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 },
       { kind: 'rect', dx: 8.75, dy: -8.75, width: 10.6, height: 10.6, radius: 1.0 },
@@ -179,6 +178,7 @@ export const MODULE_CATALOG: ModuleDefinition[] = [
     description: '1 bouton poussoir rond rouge centré (Ø 10 mm) — découpe Ø 11.6 mm',
     colSpan: 1,
     rowSpan: 1,
+    verified: false,
     cutouts: [{ kind: 'circle', dx: 0, dy: 0, diameter: 11.6 }],
     guides: [{ kind: 'circle', dx: 0, dy: 0, width: 12.4 }],
   },
