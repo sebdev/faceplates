@@ -741,6 +741,8 @@ body,
 }
 
 .export-card {
+  position: relative;
+  overflow: hidden;
   padding: 14px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -750,6 +752,36 @@ body,
   justify-content: space-between;
   align-items: center;
   gap: 14px;
+}
+
+.export-card.unverified {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.export-card-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+
+.export-card-watermark span {
+  transform: rotate(-14deg);
+  padding: 2px 44px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(251, 191, 36, 0.72);
+  background: rgba(245, 158, 11, 0.13);
+  border-top: 1px solid rgba(245, 158, 11, 0.35);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+  text-shadow: 0 1px 4px rgba(8, 12, 18, 0.92);
+  white-space: nowrap;
 }
 
 .export-card h4 {

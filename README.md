@@ -22,3 +22,12 @@ npm.cmd run dev
 ```
 
 Puis ouvrez l'URL affichée dans votre navigateur (par défaut `http://localhost:5173`).
+
+## Licence & Mentions
+
+Copyright © 2026 sebdev.
+
+Ce logiciel est distribué librement sous licence **GNU General Public License v3.0 (GPL-3.0)** — voir le fichier [LICENSE](./LICENSE) pour le texte complet, ainsi que [THIRD-PARTY-LICENSES.md](./THIRD-PARTY-LICENSES.md) pour les licences des bibliothèques et polices embarquées.
+
+> **Note :** Faceplate Studio 3D est un projet communautaire indépendant et n'est ni affilié à, ni sponsorisé par Switchology.io.
+

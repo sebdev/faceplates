@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   createEmptyProject,
-  createFA18Preset,
-  createStarCitizenPreset,
   DEFAULT_MAGNET_DEFAULTS,
   DEFAULT_MARKING_DEPTH,
   PLATE_PRESETS,
@@ -292,16 +290,7 @@ function loadInitialLibrary(): ProjectLibrary {
     entries.push({
       id: uid('proj'),
       updatedAt: now,
-      project: createFA18Preset(),
-    });
-  }
-
-  // Ajouter Star Citizen comme 2e projet exemple si absent
-  if (!entries.some((e) => e.project.name.includes('Star Citizen'))) {
-    entries.push({
-      id: uid('proj'),
-      updatedAt: now,
-      project: createStarCitizenPreset(),
+      project: createEmptyProject(),
     });
   }
 

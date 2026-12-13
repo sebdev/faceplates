@@ -93,8 +93,8 @@ export const DEFAULT_MAGNET_DEFAULTS: MagnetDefaults = {
 /** Profondeur / hauteur de marquage par défaut selon le mode (mm) */
 export const DEFAULT_MARKING_DEPTH: Record<MarkingMode, number> = {
   inlay: 0.45,
-  deboss: 0.4,
-  emboss: 0.4,
+  deboss: 0.6,
+  emboss: 0.6,
 };
 
 function makeBasePlate(): PlateConfig {

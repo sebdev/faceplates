@@ -312,7 +312,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
 
           {/* 3. Export SVG & DXF */}
-          <div className="export-card" style={{ marginBottom: 0 }}>
+          <div
+            className="export-card unverified"
+            style={{ marginBottom: 0 }}
+            title={tr(
+              'Export non testé : format pas encore vérifié en gravure/découpe réelle',
+              'Untested export: format not yet verified on real cutting/engraving hardware'
+            )}
+          >
+            <div className="export-card-watermark" aria-hidden="true">
+              <span>{tr('NON TESTÉ', 'UNTESTED')}</span>
+            </div>
             <div>
               <h4 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <FileCode2 size={15} color="#22c55e" />
